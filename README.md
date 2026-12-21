@@ -1,6 +1,6 @@
 # caia
 
-`caia` is letter `a` of `corbet-ai`: accounts and entitlements, form is data. The crate `cai-a`
+`caia` is letter `a` of `corbet-ai`: accounts and entitlements, form is data. The crate `caia`
 holds the account declaration types, the strict loader, and the validator. Accounts are
 declarations in `accounts/`; form is data on the account (`free`, `subscription`, `metered`,
 `credits`), never a separate letter. Offers are derived by `caim` at runtime, never stored here.
@@ -8,6 +8,10 @@ declarations in `accounts/`; form is data on the account (`free`, `subscription`
 Settings (the live account values) stay in the server repository's `configs/`; this repository
 holds only the code and the declaration types plus the shipped example declarations under
 `accounts/`.
+
+Zones are
+[`caiz`](https://git.corbet.ch/corbet-ai/caiz)'s; meter kinds and observer settings are
+[`caio`](https://git.corbet.ch/corbet-ai/caio)'s.
 
 ## Accounts
 
@@ -61,7 +65,7 @@ enabled_access` (space-separated, header line first; an empty list value prints 
 CARGO_TARGET_DIR="$PWD/target" cargo fmt --all -- --check
 CARGO_TARGET_DIR="$PWD/target" cargo clippy --all-targets --locked -- -D warnings
 CARGO_TARGET_DIR="$PWD/target" cargo test --locked
-bash -n .ci/cai-a-release-build.sh
+bash -n .ci/caia-release-build.sh
 CARGO_TARGET_DIR="$PWD/target" cargo run --locked --quiet -- check --accounts accounts
 CARGO_TARGET_DIR="$PWD/target" cargo run --locked --quiet -- list --accounts accounts
 ```

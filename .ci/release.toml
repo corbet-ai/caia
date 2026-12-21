@@ -6,7 +6,7 @@ kind = "lib"
 product = true
 version = "Cargo.toml"
 platforms = ["linux-x86_64"]
-build = ["ccid", "check", "--repo", ".", "--check", "cai-a-release-build"]
+build = ["ccid", "check", "--repo", ".", "--check", "caia-release-build"]
 
 [program.artifacts]
 linux-x86_64 = "caia-v{version}.tar.gz"

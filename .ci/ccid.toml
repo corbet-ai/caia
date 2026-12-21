@@ -21,9 +21,9 @@ workspace = true
 actions = ["test"]
 
 # The release build (a source tarball): run only by the release declaration, never cached.
-[checks.cai-a-release-build]
+[checks.caia-release-build]
 kind = "commands"
-commands = [["bash", ".ci/cai-a-release-build.sh"]]
+commands = [["bash", ".ci/caia-release-build.sh"]]
 cache = false
 
 [jobs.verify]

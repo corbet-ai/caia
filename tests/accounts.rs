@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use cai_a::{
+use caia::{
     Account, BillingForm, ObserverConfig, ObserverKind, PoolDecl, Zone, load_accounts,
     validate_accounts,
 };
@@ -377,9 +377,17 @@ fn validate_accounts_collects_all_errors_in_account_order() {
 
 #[test]
 fn brief_via_reexported_at_crate_root() {
-    let via: cai_a::BriefVia = cai_a::BriefVia::Stdin;
-    cai_a::validate_argv_template(&["tool".into(), "{model}".into()], via, "ctx").unwrap();
-    let via_file: cai_a::BriefVia = cai_a::BriefVia::FileArg;
-    cai_a::validate_argv_template(&["tool".into(), "{brief_file}".into()], via_file, "ctx")
-        .unwrap();
+    let via: caia::BriefVia = caia::BriefVia::Stdin;
+    caia::validate_argv_template(&["tool".into(), "{model}".into()], via, "ctx").unwrap();
+    let via_file: caia::BriefVia = caia::BriefVia::FileArg;
+    caia::validate_argv_template(&["tool".into(), "{brief_file}".into()], via_file, "ctx").unwrap();
+}
+
+/// `caiz`'s zone is read from its name only; a local copy took `{ public = {} }` too.
+#[test]
+fn a_zone_written_as_a_table_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = "title = \"t\"\nvendor = \"v\"\nform = \"free\"\nzones = [{ public = {} }]\n";
+    std::fs::write(dir.path().join("a.toml"), body).unwrap();
+    assert!(load_accounts(dir.path()).is_err());
 }

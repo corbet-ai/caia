@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use cai_a::load_accounts;
+use caia::load_accounts;
 
 fn caia(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_caia"))

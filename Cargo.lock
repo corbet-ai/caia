@@ -65,11 +65,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
-name = "cai-a"
+name = "caia"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "cai-o",
+ "caio",
+ "caiz",
  "clap",
  "serde",
  "serde_json",
@@ -78,9 +79,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "cai-h"
+name = "caih"
 version = "0.1.0"
-source = "git+https://git.corbet.ch/corbet-ai/cai.git?branch=main#23205d8ee76be31f26caeccfb949d64e3f98dfc4"
+source = "git+https://git.corbet.ch/corbet-ai/caih.git?rev=3a7a702fce9ff6e5c984ee7be8c5e5fb1e937e64#3a7a702fce9ff6e5c984ee7be8c5e5fb1e937e64"
 dependencies = [
  "anyhow",
  "libc",
@@ -92,14 +93,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "cai-o"
+name = "caio"
 version = "0.1.0"
-source = "git+https://git.corbet.ch/corbet-ai/cai.git?branch=main#23205d8ee76be31f26caeccfb949d64e3f98dfc4"
+source = "git+https://git.corbet.ch/corbet-ai/caio.git?rev=6cc8dce6f99901f8b93694983ed4a4d880efd0b1#6cc8dce6f99901f8b93694983ed4a4d880efd0b1"
 dependencies = [
  "anyhow",
- "cai-h",
+ "caih",
+ "clap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "caiz"
+version = "0.1.0"
+source = "git+https://git.corbet.ch/corbet-ai/caiz.git?rev=41bc96efaed0d882605ccb14c1f282ff0a3462b6#41bc96efaed0d882605ccb14c1f282ff0a3462b6"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

@@ -9,7 +9,8 @@ use std::fmt;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use cai_o::{MeterKind, ObserverConfig};
+use caio::{MeterKind, ObserverConfig};
+use caiz::Zone;
 use serde::{Deserialize, Serialize};
 
 /// Commercial form of an account (data field on `a/`, never a separate letter).
@@ -39,31 +40,6 @@ impl fmt::Display for BillingForm {
     }
 }
 
-/// Data confidentiality zone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Zone {
-    Public,
-    Private,
-    Confidential,
-}
-
-impl Zone {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Zone::Public => "public",
-            Zone::Private => "private",
-            Zone::Confidential => "confidential",
-        }
-    }
-}
-
-impl fmt::Display for Zone {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// How the brief is passed to a subprocess (never in argv).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -82,7 +58,7 @@ fn default_unit() -> String {
 }
 
 fn default_max_age_secs() -> u64 {
-    cai_o::DEFAULT_MAX_AGE_SECS
+    caio::DEFAULT_MAX_AGE_SECS
 }
 
 /// Minimum remaining percent on a meter required before an offer serves orders of `kind`.
@@ -337,7 +313,7 @@ pub fn validate_accounts(
 
 #[cfg(test)]
 mod tests {
-    use cai_o::ObserverKind;
+    use caio::ObserverKind;
 
     use super::*;
 

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
-use cai_a::{load_accounts, validate_accounts};
+use caia::{load_accounts, validate_accounts};
 use clap::{Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 
@@ -200,7 +200,7 @@ fn join_or_dash(values: &[String]) -> String {
     }
 }
 
-fn list_row(account: &cai_a::Account) -> ListRow {
+fn list_row(account: &caia::Account) -> ListRow {
     ListRow {
         name: account.name.clone(),
         title: account.title.clone(),
