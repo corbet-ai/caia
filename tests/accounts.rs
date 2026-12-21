@@ -311,5 +311,9 @@ fn shipped_accounts_round_trip_through_toml() {
 fn shipped_accounts_validate_against_fixture_vendors() {
     let loaded = load_accounts(&accounts_dir()).unwrap();
     let (access, models) = fixtures();
-    validate_accounts(&loaded, &access, &models, &HashSet::new()).unwrap();
+    assert!(
+        validate_accounts(&loaded, &access, &models, &HashSet::new())
+            .unwrap()
+            .is_empty()
+    );
 }

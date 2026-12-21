@@ -213,7 +213,9 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
     Ok(out)
 }
 
-/// Validate accounts against the vendor access/model sets and the known floor kinds.
+/// Validate accounts against the vendor access/model sets and the known floor kinds, collecting
+/// every violation across all accounts (empty `Vec` when valid). Each violation's message is kept
+/// verbatim.
 ///
 /// This is the account half of `Catalog::validate()` in `cai-m`'s `data.rs`, with the vendor
 /// sets and known kinds passed in: it reads no vendor files itself.
@@ -222,18 +224,23 @@ pub fn validate_accounts(
     vendor_access: &BTreeMap<String, HashSet<String>>,
     vendor_models: &BTreeMap<String, HashSet<String>>,
     known_kinds: &HashSet<String>,
-) -> Result<()> {
-    let validate_floor = |kind: &str, min_percent: f64, ctx: &str| -> Result<()> {
-        if kind.trim().is_empty() {
-            bail!("{ctx}: floor kind must not be empty");
+) -> Result<Vec<String>> {
+    let mut errors = Vec::new();
+    let validate_floor = |kind: &str, min_percent: f64, ctx: &str, errors: &mut Vec<String>| {
+        let kind_empty = kind.trim().is_empty();
+        if kind_empty {
+            errors.push(format!("{ctx}: floor kind must not be empty"));
         }
         if !min_percent.is_finite() || !(0.0..=100.0).contains(&min_percent) {
-            bail!("{ctx}: floor min_percent {min_percent} must be finite in 0..=100");
+            errors.push(format!(
+                "{ctx}: floor min_percent {min_percent} must be finite in 0..=100"
+            ));
         }
-        if kind != "*" && !known_kinds.is_empty() && !known_kinds.contains(kind) {
-            bail!("{ctx}: floor kind {kind:?} not declared in p/kinds.toml or p/kinds/");
+        if !kind_empty && kind != "*" && !known_kinds.is_empty() && !known_kinds.contains(kind) {
+            errors.push(format!(
+                "{ctx}: floor kind {kind:?} not declared in p/kinds.toml or p/kinds/"
+            ));
         }
-        Ok(())
     };
 
     let mut pool_ids = HashSet::new();
@@ -241,101 +248,91 @@ pub fn validate_accounts(
         if !vendor_access.contains_key(&account.vendor)
             && !vendor_models.contains_key(&account.vendor)
         {
-            bail!(
+            errors.push(format!(
                 "account {}: unknown vendor {:?}",
-                account.name,
-                account.vendor
-            );
-        }
-        let empty: HashSet<String> = HashSet::new();
-        let v_access = vendor_access.get(&account.vendor).unwrap_or(&empty);
-        for aid in &account.enabled_access {
-            if !v_access.contains(aid) {
-                bail!(
-                    "account {}: enabled_access {:?} not declared on vendor {}",
-                    account.name,
-                    aid,
-                    account.vendor
-                );
+                account.name, account.vendor
+            ));
+        } else {
+            let empty: HashSet<String> = HashSet::new();
+            let v_access = vendor_access.get(&account.vendor).unwrap_or(&empty);
+            for aid in &account.enabled_access {
+                if !v_access.contains(aid) {
+                    errors.push(format!(
+                        "account {}: enabled_access {:?} not declared on vendor {}",
+                        account.name, aid, account.vendor
+                    ));
+                }
+            }
+            let v_models = vendor_models.get(&account.vendor).unwrap_or(&empty);
+            for mid in &account.models_allow {
+                if !v_models.contains(mid) {
+                    errors.push(format!(
+                        "account {}: models_allow {:?} not declared on vendor {}",
+                        account.name, mid, account.vendor
+                    ));
+                }
             }
         }
-        let v_models = vendor_models.get(&account.vendor).unwrap_or(&empty);
-        for mid in &account.models_allow {
-            if !v_models.contains(mid) {
-                bail!(
-                    "account {}: models_allow {:?} not declared on vendor {}",
-                    account.name,
-                    mid,
-                    account.vendor
-                );
-            }
-        }
+        let floor_ctx = format!("account {}", account.name);
         for f in &account.floors {
-            validate_floor(&f.kind, f.min_percent, &format!("account {}", account.name))?;
+            validate_floor(&f.kind, f.min_percent, &floor_ctx, &mut errors);
         }
         for pool in &account.pools {
             if !pool_ids.insert(pool.id.as_str()) {
-                bail!("duplicate pool id {:?} across accounts", pool.id);
+                errors.push(format!("duplicate pool id {:?} across accounts", pool.id));
             }
             if pool.protected_reserve < 0.0 || !pool.protected_reserve.is_finite() {
-                bail!(
+                errors.push(format!(
                     "account {}: pool {} has invalid protected_reserve",
-                    account.name,
-                    pool.id
-                );
+                    account.name, pool.id
+                ));
             }
             if pool.capacity < 0.0 || !pool.capacity.is_finite() {
-                bail!(
+                errors.push(format!(
                     "account {}: pool {} has invalid capacity",
-                    account.name,
-                    pool.id
-                );
+                    account.name, pool.id
+                ));
             }
             if pool.max_age_secs == 0 {
-                bail!(
+                errors.push(format!(
                     "account {}: pool {} has max_age_secs = 0 (must be > 0)",
-                    account.name,
-                    pool.id
-                );
+                    account.name, pool.id
+                ));
             }
             let mut seen_shared = HashSet::new();
             for other in &pool.shared_with {
                 if !accounts.contains_key(other) {
-                    bail!(
+                    errors.push(format!(
                         "account {}: pool {} shared_with unknown account {:?}",
-                        account.name,
-                        pool.id,
-                        other
-                    );
+                        account.name, pool.id, other
+                    ));
                 }
                 if other == &account.name {
-                    bail!(
+                    errors.push(format!(
                         "account {}: pool {} shared_with must not list owning account",
-                        account.name,
-                        pool.id
-                    );
+                        account.name, pool.id
+                    ));
                 }
                 if !seen_shared.insert(other.as_str()) {
-                    bail!(
+                    errors.push(format!(
                         "account {}: pool {} has duplicate shared_with {:?}",
-                        account.name,
-                        pool.id,
-                        other
-                    );
+                        account.name, pool.id, other
+                    ));
                 }
             }
             if let Some(obs) = &pool.observer
                 && !obs.argv.is_empty()
-            {
-                validate_argv_template(
+                && let Err(e) = validate_argv_template(
                     &obs.argv,
                     BriefVia::Stdin,
                     &format!("account {} pool {} observer", account.name, pool.id),
-                )?;
+                )
+            {
+                errors.push(format!("{e:#}"));
             }
         }
     }
-    Ok(())
+    Ok(errors)
 }
 
 #[cfg(test)]
@@ -398,7 +395,7 @@ mod tests {
         accounts.into_iter().map(|a| (a.name.clone(), a)).collect()
     }
 
-    fn validate(accounts: &BTreeMap<String, Account>) -> Result<()> {
+    fn validate(accounts: &BTreeMap<String, Account>) -> Result<Vec<String>> {
         let (access, models) = vendor_sets();
         validate_accounts(accounts, &access, &models, &HashSet::new())
     }
@@ -409,31 +406,34 @@ mod tests {
         a.enabled_access = vec!["acc1".into()];
         a.models_allow = vec!["m1".into()];
         a.pools = vec![pool("one/p")];
-        validate(&map_of(vec![a])).unwrap();
+        assert!(validate(&map_of(vec![a])).unwrap().is_empty());
     }
 
     #[test]
     fn rejects_unknown_vendor() {
         let mut a = account("one");
         a.vendor = "nope".into();
-        let err = validate(&map_of(vec![a])).unwrap_err().to_string();
-        assert!(err.contains("unknown vendor"), "{err}");
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("unknown vendor"), "{}", errors[0]);
     }
 
     #[test]
     fn rejects_unknown_access() {
         let mut a = account("one");
         a.enabled_access = vec!["missing".into()];
-        let err = validate(&map_of(vec![a])).unwrap_err().to_string();
-        assert!(err.contains("enabled_access"), "{err}");
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("enabled_access"), "{}", errors[0]);
     }
 
     #[test]
     fn rejects_unknown_model() {
         let mut a = account("one");
         a.models_allow = vec!["missing".into()];
-        let err = validate(&map_of(vec![a])).unwrap_err().to_string();
-        assert!(err.contains("models_allow"), "{err}");
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("models_allow"), "{}", errors[0]);
     }
 
     #[test]
@@ -442,8 +442,9 @@ mod tests {
         a.pools = vec![pool("dup/p")];
         let mut b = account("two");
         b.pools = vec![pool("dup/p")];
-        let err = validate(&map_of(vec![a, b])).unwrap_err().to_string();
-        assert!(err.contains("duplicate pool id"), "{err}");
+        let errors = validate(&map_of(vec![a, b])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("duplicate pool id"), "{}", errors[0]);
     }
 
     #[test]
@@ -452,23 +453,17 @@ mod tests {
         let mut p = pool("one/p");
         p.protected_reserve = -1.0;
         a.pools = vec![p];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("protected_reserve")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
 
         let mut a = account("one");
         let mut p = pool("one/p");
         p.capacity = -5.0;
         a.pools = vec![p];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("capacity")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("capacity"), "{}", errors[0]);
     }
 
     #[test]
@@ -477,12 +472,9 @@ mod tests {
         let mut p = pool("one/p");
         p.max_age_secs = 0;
         a.pools = vec![p];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("max_age_secs = 0")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("max_age_secs = 0"), "{}", errors[0]);
     }
 
     #[test]
@@ -491,11 +483,12 @@ mod tests {
         let mut p = pool("one/p");
         p.shared_with = vec!["one".into()];
         a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("must not list owning account")
+            errors[0].contains("must not list owning account"),
+            "{}",
+            errors[0]
         );
 
         let mut a = account("one");
@@ -503,12 +496,9 @@ mod tests {
         p.shared_with = vec!["two".into(), "two".into()];
         a.pools = vec![p];
         let b = account("two");
-        assert!(
-            validate(&map_of(vec![a, b]))
-                .unwrap_err()
-                .to_string()
-                .contains("duplicate shared_with")
-        );
+        let errors = validate(&map_of(vec![a, b])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("duplicate shared_with"), "{}", errors[0]);
     }
 
     #[test]
@@ -517,11 +507,12 @@ mod tests {
         let mut p = pool("one/p");
         p.shared_with = vec!["ghost".into()];
         a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("shared_with unknown account")
+            errors[0].contains("shared_with unknown account"),
+            "{}",
+            errors[0]
         );
     }
 
@@ -534,12 +525,9 @@ mod tests {
             min_percent: 150.0,
             models: vec![],
         }];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("min_percent")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("min_percent"), "{}", errors[0]);
 
         let mut a = account("one");
         a.floors = vec![AccountFloor {
@@ -550,10 +538,9 @@ mod tests {
         }];
         let known: HashSet<String> = HashSet::from(["planning".to_owned()]);
         let (access, models) = vendor_sets();
-        let err = validate_accounts(&map_of(vec![a]), &access, &models, &known)
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("floor kind"), "{err}");
+        let errors = validate_accounts(&map_of(vec![a]), &access, &models, &known).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("floor kind"), "{}", errors[0]);
     }
 
     #[test]
@@ -565,12 +552,9 @@ mod tests {
             min_percent: 10.0,
             models: vec![],
         }];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("must not be empty")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("must not be empty"), "{}", errors[0]);
     }
 
     #[test]
@@ -585,12 +569,9 @@ mod tests {
             timeout_secs: 25,
         });
         a.pools = vec![p];
-        assert!(
-            validate(&map_of(vec![a]))
-                .unwrap_err()
-                .to_string()
-                .contains("forbidden placeholder")
-        );
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("forbidden placeholder"), "{}", errors[0]);
     }
 
     #[test]

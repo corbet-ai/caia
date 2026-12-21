@@ -144,11 +144,8 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
             } else {
                 (vendor_access, vendor_models)
             };
-            let errors: Vec<String> =
-                match validate_accounts(&accounts, &vendor_access, &vendor_models, &known_kinds) {
-                    Ok(()) => Vec::new(),
-                    Err(e) => vec![format!("{e:#}")],
-                };
+            let errors =
+                validate_accounts(&accounts, &vendor_access, &vendor_models, &known_kinds)?;
             if json {
                 let report = CheckReport {
                     accounts: accounts.len(),
