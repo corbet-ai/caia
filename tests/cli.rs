@@ -214,6 +214,17 @@ fn check_fails(accounts_dir: &Path, vendors_dir: &Path) -> Output {
     ])
 }
 
+fn check_json(accounts_dir: &Path, vendors_dir: &Path) -> Output {
+    caia(&[
+        "check",
+        "--accounts",
+        accounts_dir.to_str().unwrap(),
+        "--vendors",
+        vendors_dir.to_str().unwrap(),
+        "--json",
+    ])
+}
+
 #[test]
 fn check_fails_for_unknown_vendor() {
     let accounts = tempfile::tempdir().unwrap();
@@ -228,9 +239,19 @@ fn check_fails_for_unknown_vendor() {
     );
     let output = check_fails(accounts.path(), vendors.path());
     assert_eq!(output.status.code(), Some(1));
-    let err = stderr(&output);
-    assert!(err.contains("account alpha"), "{err}");
-    assert!(err.contains("unknown vendor"), "{err}");
+    assert_eq!(stderr(&output), "account alpha: unknown vendor \"nope\"\n");
+
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stderr(&output), "");
+    let value: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "accounts": 1,
+            "errors": ["account alpha: unknown vendor \"nope\""],
+        })
+    );
 }
 
 #[test]
@@ -247,9 +268,22 @@ fn check_fails_for_unknown_access() {
     );
     let output = check_fails(accounts.path(), vendors.path());
     assert_eq!(output.status.code(), Some(1));
-    let err = stderr(&output);
-    assert!(err.contains("account alpha"), "{err}");
-    assert!(err.contains("enabled_access"), "{err}");
+    assert_eq!(
+        stderr(&output),
+        "account alpha: enabled_access \"missing\" not declared on vendor vend\n"
+    );
+
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stderr(&output), "");
+    let value: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "accounts": 1,
+            "errors": ["account alpha: enabled_access \"missing\" not declared on vendor vend"],
+        })
+    );
 }
 
 #[test]
@@ -261,7 +295,64 @@ fn check_fails_for_duplicate_pool_id_across_files() {
     write_account(accounts.path(), "beta", "vend", &[], &pool("dup/p"));
     let output = check_fails(accounts.path(), vendors.path());
     assert_eq!(output.status.code(), Some(1));
-    assert!(stderr(&output).contains("dup/p"), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        "duplicate pool id \"dup/p\" across accounts\n"
+    );
+
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stderr(&output), "");
+    let value: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "accounts": 2,
+            "errors": ["duplicate pool id \"dup/p\" across accounts"],
+        })
+    );
+}
+
+#[test]
+fn check_collects_multiple_violations_across_accounts() {
+    let accounts = tempfile::tempdir().unwrap();
+    let vendors = tempfile::tempdir().unwrap();
+    write_vendor(vendors.path(), "vend", &["acc1"], &["m1"]);
+    // Write beta first so file creation order differs from BTreeMap order.
+    write_account(accounts.path(), "beta", "vend", &["acc1"], &pool("dup/p"));
+    write_account(
+        accounts.path(),
+        "alpha",
+        "vend",
+        &["missing"],
+        &pool("dup/p"),
+    );
+
+    let output = check_fails(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output).lines().collect::<Vec<_>>(),
+        vec![
+            "account alpha: enabled_access \"missing\" not declared on vendor vend",
+            "duplicate pool id \"dup/p\" across accounts",
+        ]
+    );
+
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stderr(&output), "");
+    let value: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "accounts": 2,
+            "errors": [
+                "account alpha: enabled_access \"missing\" not declared on vendor vend",
+                "duplicate pool id \"dup/p\" across accounts",
+            ],
+        })
+    );
 }
 
 #[test]
@@ -298,20 +389,15 @@ fn check_json_on_failing_fixture_has_errors_array() {
     let vendors = tempfile::tempdir().unwrap();
     write_vendor(vendors.path(), "vend", &["acc1"], &["m1"]);
     write_account(accounts.path(), "alpha", "nope", &[], &pool("alpha/p"));
-    let output = caia(&[
-        "check",
-        "--accounts",
-        accounts.path().to_str().unwrap(),
-        "--vendors",
-        vendors.path().to_str().unwrap(),
-        "--json",
-    ]);
+    let output = check_json(accounts.path(), vendors.path());
     assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
     let value: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
     assert_eq!(value["accounts"], 1);
     let errors = value["errors"].as_array().expect("errors array");
-    assert!(!errors.is_empty());
-    assert!(errors[0].as_str().unwrap().contains("alpha"));
+    assert_eq!(
+        errors,
+        &vec![serde_json::json!("account alpha: unknown vendor \"nope\"")]
+    );
 }
 
 #[test]

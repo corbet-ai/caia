@@ -317,3 +317,60 @@ fn shipped_accounts_validate_against_fixture_vendors() {
             .is_empty()
     );
 }
+
+#[test]
+fn validate_accounts_collects_all_errors_in_account_order() {
+    let mut alpha_pool = pool("dup/p");
+    alpha_pool.protected_reserve = 0.0;
+    let alpha = Account {
+        name: "alpha".into(),
+        title: "Alpha".into(),
+        vendor: "vend".into(),
+        form: BillingForm::Free,
+        zones: vec![],
+        enabled_access: vec!["missing".into()],
+        models_allow: vec![],
+        notes: String::new(),
+        review_only: false,
+        pools: vec![alpha_pool],
+        retry_after_secs: None,
+        floors: vec![],
+    };
+
+    let mut beta_pool = pool("dup/p");
+    beta_pool.protected_reserve = 0.0;
+    beta_pool.max_age_secs = 0;
+    let beta = Account {
+        name: "beta".into(),
+        title: "Beta".into(),
+        vendor: "vend".into(),
+        form: BillingForm::Free,
+        zones: vec![],
+        enabled_access: vec!["acc1".into()],
+        models_allow: vec![],
+        notes: String::new(),
+        review_only: false,
+        pools: vec![beta_pool],
+        retry_after_secs: None,
+        floors: vec![],
+    };
+
+    let mut accounts = BTreeMap::new();
+    accounts.insert(beta.name.clone(), beta);
+    accounts.insert(alpha.name.clone(), alpha);
+
+    let mut access = BTreeMap::new();
+    access.insert("vend".to_owned(), HashSet::from(["acc1".to_owned()]));
+    let mut models = BTreeMap::new();
+    models.insert("vend".to_owned(), HashSet::from(["m1".to_owned()]));
+
+    let errors = validate_accounts(&accounts, &access, &models, &HashSet::new()).unwrap();
+    assert_eq!(
+        errors,
+        vec![
+            "account alpha: enabled_access \"missing\" not declared on vendor vend".to_owned(),
+            "duplicate pool id \"dup/p\" across accounts".to_owned(),
+            "account beta: pool dup/p has max_age_secs = 0 (must be > 0)".to_owned(),
+        ]
+    );
+}

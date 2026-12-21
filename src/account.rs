@@ -419,6 +419,32 @@ mod tests {
     }
 
     #[test]
+    fn unknown_vendor_skips_access_and_models_but_checks_floors_and_pools() {
+        let mut a = account("one");
+        a.vendor = "nope".into();
+        a.enabled_access = vec!["acc1".into()];
+        a.models_allow = vec!["m1".into()];
+        a.floors = vec![AccountFloor {
+            kind: "planning".into(),
+            meter: MeterKind::Week,
+            min_percent: 150.0,
+            models: vec![],
+        }];
+        let mut p = pool("one/p");
+        p.max_age_secs = 0;
+        a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(
+            errors,
+            vec![
+                "account one: unknown vendor \"nope\"",
+                "account one: floor min_percent 150 must be finite in 0..=100",
+                "account one: pool one/p has max_age_secs = 0 (must be > 0)",
+            ]
+        );
+    }
+
+    #[test]
     fn rejects_unknown_access() {
         let mut a = account("one");
         a.enabled_access = vec!["missing".into()];
