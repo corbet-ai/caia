@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The files of a caia release, made by the release run (`cidr release build`; the tests ran on the
-# commit): one deterministic source tarball of the crate, since a library ships no binary. The
-# version and the output directory come from the release run.
+# commit): one deterministic source tarball of the crate (entry timestamps pinned to the commit),
+# since a library ships no binary. The version and the output directory come from the release run.
 set -euo pipefail
 : "${CIDR_RELEASE_DIR:?run by cidr release build}"
 : "${CIDR_RELEASE_VERSION:?run by cidr release build}"
 root=$(git rev-parse --show-toplevel)
+epoch=$(git -C "$root" log -1 --format=%ct)
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 mkdir "$work/src"
@@ -17,7 +18,7 @@ cd "$work/src"
 cargo build --locked --release
 
 out="$CIDR_RELEASE_DIR/caia-v${CIDR_RELEASE_VERSION}.tar.gz"
-tar --sort=name --owner=0 --group=0 --numeric-owner -cf - . | gzip -9 -n > "$out"
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" -cf - . | gzip -9 -n > "$out"
 
 listing=$(tar -tzf "$out")
 for f in Cargo.toml src/lib.rs; do
