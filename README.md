@@ -79,3 +79,8 @@ bash -n .ci/caia-release-build.sh
 CARGO_TARGET_DIR="$PWD/target" cargo run --locked --quiet -- check --accounts accounts
 CARGO_TARGET_DIR="$PWD/target" cargo run --locked --quiet -- list --accounts accounts
 ```
+
+## Licence
+
+LGPL-3.0-only WITH LGPL-3.0-linking-exception. See `LICENSE` and
+`LICENSES/`.
