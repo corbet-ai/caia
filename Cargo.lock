@@ -69,6 +69,7 @@ name = "caia"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "caik",
  "caio",
  "caiz",
  "clap",
@@ -90,6 +91,16 @@ dependencies = [
  "serde_json",
  "toml",
  "wait-timeout",
+]
+
+[[package]]
+name = "caik"
+version = "0.1.0"
+source = "git+https://git.corbet.ch/corbet-ai/caik.git?rev=c96f49a81d8ce896b1d3a57c92ade091d6184404#c96f49a81d8ce896b1d3a57c92ade091d6184404"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

@@ -26,6 +26,14 @@ Zones are
 | `accounts/example-local.toml` | Local GPU runtime | `local` | free | `example-local/gpu` |
 | `accounts/example-metered.toml` | OpenCode Go (pay per use) | `opencode-go` | metered | `example-metered/plan` |
 
+## Keys
+
+An account may name its key with `key_id`, an id of
+[`caik`](https://git.corbet.ch/corbet-ai/caik)'s registry, which says where the
+secret lies (a variable, a file, an entry). `caia` holds and prints no secret: a
+`key_id` that looks like one is refused, and parse errors name the line and what
+was expected, never the text.
+
 ## Commands
 
 The `caia` binary is read-only: it never observes quotas, never reserves slots, and never writes
@@ -37,6 +45,7 @@ Global flags (accepted before or after the subcommand name):
 |---|---|---|
 | `--accounts DIR` | `accounts` | Directory of account declarations (`<account>.toml` files). |
 | `--vendors DIR` | _(unset)_ | Directory of vendor declarations, for vendor cross-checks in `check`. |
+| `--keys FILE` | _(unset)_ | [`caik`](https://git.corbet.ch/corbet-ai/caik) key registry; `check` requires every `key_id` to be in it. |
 
 ### `caia check [--json]`
 
@@ -55,7 +64,7 @@ exits `1` on errors.
 Print one row per account, sorted by account name: `name vendor form zones pools
 enabled_access` (space-separated, header line first; an empty list value prints as `-`).
 `--json` prints a JSON array of objects with keys `name`, `title`, `vendor`, `form`, `zones`,
-`pools` (pool ids), `enabled_access`, and `review_only`. Exit `0`.
+`pools` (pool ids), `enabled_access`, `review_only`, and `key_id` where declared. Exit `0`.
 
 `--help` works on both subcommands; unknown flags error via `clap` (exit `2`).
 

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
-use caia::{load_accounts, validate_accounts};
+use caia::{load_accounts, validate_accounts, validate_keys};
 use clap::{Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,9 @@ struct Cli {
     /// Directory of vendor declarations, for vendor cross-checks in `check`.
     #[arg(long, global = true)]
     vendors: Option<PathBuf>,
+    /// `caik` key registry, against which `check` holds each account's `key_id`.
+    #[arg(long, global = true)]
+    keys: Option<PathBuf>,
     #[command(subcommand)]
     command: Cmd,
 }
@@ -106,6 +109,8 @@ struct ListRow {
     pools: Vec<String>,
     enabled_access: Vec<String>,
     review_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key_id: Option<String>,
 }
 
 fn run_cli(cli: Cli) -> Result<ExitCode> {
@@ -144,8 +149,19 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
             } else {
                 (vendor_access, vendor_models)
             };
-            let errors =
+            let mut errors =
                 validate_accounts(&accounts, &vendor_access, &vendor_models, &known_kinds)?;
+            match &cli.keys {
+                Some(file) => {
+                    let registry = caik::Registry::load(file)
+                        .with_context(|| format!("cannot load {}", file.display()))?;
+                    errors.extend(validate_keys(&accounts, &registry));
+                }
+                None if accounts.values().any(|a| a.key_id.is_some()) => {
+                    eprintln!("caia: note: key_id cross-check skipped (no --keys given)");
+                }
+                None => {}
+            }
             if json {
                 let report = CheckReport {
                     accounts: accounts.len(),
@@ -214,6 +230,7 @@ fn list_row(account: &caia::Account) -> ListRow {
         pools: account.pools.iter().map(|p| p.id.clone()).collect(),
         enabled_access: account.enabled_access.clone(),
         review_only: account.review_only,
+        key_id: account.key_id.clone(),
     }
 }
 

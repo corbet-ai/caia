@@ -410,3 +410,30 @@ fn help_works_and_unknown_flags_exit_2() {
     let output = caia(&["check", "--bogus"]);
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn a_key_id_is_held_against_the_registry_and_listed() {
+    let accounts = tempfile::tempdir().unwrap();
+    let body = "title = \"t\"\nvendor = \"v\"\nform = \"free\"\nkey_id = \"acme-main\"\n";
+    std::fs::write(accounts.path().join("a.toml"), body).unwrap();
+    let keys = accounts.path().join("keys");
+    let registry = |id: &str| {
+        format!(
+            "[[keys]]\nid = \"{id}\"\nkind = \"api-key\"\nholder = {{ env = {{ name = \"ACME_KEY\" }} }}\n"
+        )
+    };
+    let dir = accounts.path().to_str().unwrap();
+    let file = keys.to_str().unwrap();
+    let check = ["--accounts", dir, "--keys", file, "check"];
+
+    std::fs::write(&keys, registry("acme-main")).unwrap();
+    assert!(caia(&check).status.success());
+
+    std::fs::write(&keys, registry("other")).unwrap();
+    let out = caia(&check);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("acme-main"), "{}", stderr(&out));
+
+    let listed = stdout(&caia(&["--accounts", dir, "list", "--json"]));
+    assert!(listed.contains("\"key_id\":\"acme-main\""), "{listed}");
+}

@@ -8,7 +8,7 @@ pub mod account;
 
 pub use account::{
     Account, AccountFloor, BillingForm, BriefVia, PoolDecl, load_accounts, validate_accounts,
-    validate_argv_template,
+    validate_argv_template, validate_keys,
 };
 pub use caio::{MeterKind, ObserverConfig, ObserverKind};
 pub use caiz::Zone;

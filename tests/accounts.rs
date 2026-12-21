@@ -57,6 +57,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "Claude Code (example account)".into(),
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["claude-cli".into(), "claude-completion".into()],
             models_allow: vec![],
@@ -77,6 +78,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "Claude Code (second example account)".into(),
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["claude-remote-ssh".into()],
             models_allow: vec![],
@@ -102,6 +104,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "OpenAI Codex (example account)".into(),
             vendor: "openai".into(),
             form: BillingForm::Subscription,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["codex-cli".into()],
             models_allow: vec![],
@@ -123,6 +126,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "FreeLLMAPI pool".into(),
             vendor: "freellmapi".into(),
             form: BillingForm::Free,
+            key_id: None,
             zones: vec![Zone::Public],
             enabled_access: vec!["claude-fla".into()],
             models_allow: vec![],
@@ -164,6 +168,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "Google plan (agy)".into(),
             vendor: "google".into(),
             form: BillingForm::Subscription,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["agy-cli".into()],
             models_allow: vec![],
@@ -193,6 +198,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "Google through OpenCode".into(),
             vendor: "google-gateway".into(),
             form: BillingForm::Subscription,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["opencode-gateway".into()],
             models_allow: vec![],
@@ -217,6 +223,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "Local GPU runtime".into(),
             vendor: "local".into(),
             form: BillingForm::Free,
+            key_id: None,
             zones: vec![Zone::Public, Zone::Private, Zone::Confidential],
             enabled_access: vec!["local-openai".into()],
             models_allow: vec![],
@@ -243,6 +250,7 @@ fn expected() -> BTreeMap<String, Account> {
             title: "OpenCode Go (pay per use)".into(),
             vendor: "opencode-go".into(),
             form: BillingForm::Metered,
+            key_id: None,
             zones: vec![Zone::Public],
             enabled_access: vec!["claude-go".into()],
             models_allow: vec![],
@@ -327,6 +335,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         title: "Alpha".into(),
         vendor: "vend".into(),
         form: BillingForm::Free,
+        key_id: None,
         zones: vec![],
         enabled_access: vec!["missing".into()],
         models_allow: vec![],
@@ -345,6 +354,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         title: "Beta".into(),
         vendor: "vend".into(),
         form: BillingForm::Free,
+        key_id: None,
         zones: vec![],
         enabled_access: vec!["acc1".into()],
         models_allow: vec![],
@@ -390,4 +400,25 @@ fn a_zone_written_as_a_table_is_refused() {
     let body = "title = \"t\"\nvendor = \"v\"\nform = \"free\"\nzones = [{ public = {} }]\n";
     std::fs::write(dir.path().join("a.toml"), body).unwrap();
     assert!(load_accounts(dir.path()).is_err());
+}
+
+/// A secret pasted where it does not belong must not come back out in the error.
+#[test]
+fn a_parse_error_and_a_bad_key_id_never_repeat_the_value() {
+    let secret = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef";
+    let head = "title = \"t\"\nvendor = \"v\"\nform = \"free\"\n";
+    for line in [
+        format!("key_id = \"{secret}\""),
+        format!("retry_after_secs = \"{secret}\""),
+        format!("zones = [\"{secret}\"]"),
+        format!("review_only = \"{secret}\""),
+        format!("notes = \"{secret}"),
+        format!("api_key = \"{secret}\""),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.toml"), format!("{head}{line}\n")).unwrap();
+        let shown = format!("{:#}", load_accounts(dir.path()).expect_err(&line));
+        assert!(!shown.contains("ABCDEFGH"), "{shown}");
+        assert!(shown.contains("a.toml"), "{shown}");
+    }
 }

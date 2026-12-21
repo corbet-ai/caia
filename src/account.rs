@@ -8,7 +8,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use caik::{Holder, KeyKind, KeyRef, Registry};
 use caio::{MeterKind, ObserverConfig};
 use caiz::Zone;
 use serde::{Deserialize, Serialize};
@@ -111,6 +112,10 @@ pub struct Account {
     pub title: String,
     pub vendor: String,
     pub form: BillingForm,
+    /// The id of this account's key in `caik`'s registry, which says where the secret lies.
+    /// Never the secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_id: Option<String>,
     #[serde(default)]
     pub zones: Vec<Zone>,
     #[serde(default)]
@@ -165,6 +170,60 @@ pub fn validate_argv_template(argv: &[String], brief_via: BriefVia, ctx: &str) -
     Ok(())
 }
 
+/// A parse error without the text it is about: a secret may have been pasted into an
+/// account file, and `caia` must not print one.
+fn without_values(e: &toml::de::Error, text: &str) -> String {
+    let message = e.message();
+    // Names of fields are ours to say; of a refused value only what was expected.
+    let typed = ["invalid type:", "invalid value:", "unknown variant "];
+    let what = if message.starts_with("unknown field ") || message.starts_with("missing field ") {
+        message.to_owned()
+    } else {
+        match message.rsplit_once(", expected ") {
+            Some((_, expected)) if typed.iter().any(|t| message.starts_with(t)) => {
+                format!("invalid value, expected {expected}")
+            }
+            _ => "invalid value or syntax".to_owned(),
+        }
+    };
+    let at = e.span().map_or(0, |span| span.start).min(text.len());
+    let line = text.as_bytes()[..at]
+        .iter()
+        .filter(|&&b| b == b'\n')
+        .count()
+        + 1;
+    format!("line {line}: {what}")
+}
+
+/// Whether `caik` would take `id` as the id of a key: its rules, which also refuse what
+/// looks like secret material.
+fn is_key_id(id: &str) -> bool {
+    KeyRef {
+        id: id.to_owned(),
+        kind: KeyKind::ApiKey,
+        holder: Holder::EnvVar { name: "X".into() },
+        rotation: Default::default(),
+    }
+    .validate()
+    .is_ok()
+}
+
+/// One violation per account whose `key_id` is no key of `registry`.
+pub fn validate_keys(accounts: &BTreeMap<String, Account>, registry: &Registry) -> Vec<String> {
+    accounts
+        .values()
+        .filter_map(|a| {
+            let id = a.key_id.as_deref()?;
+            (!registry.keys.iter().any(|k| k.id == id)).then(|| {
+                format!(
+                    "account {}: key_id {id:?} is not in the key registry",
+                    a.name
+                )
+            })
+        })
+        .collect()
+}
+
 /// Load every `*.toml` account declaration in `dir`, keyed by file stem (the account `name`).
 /// A directory with no `.toml` files yields an empty map; an unreadable directory or a parse
 /// failure is an error.
@@ -181,8 +240,11 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .context("account file stem")?
             .to_owned();
         let text = std::fs::read_to_string(&path)?;
-        let mut a: Account =
-            toml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+        let mut a: Account = toml::from_str(&text)
+            .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?;
+        if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
+            bail!("parse {}: key_id is no key id", path.display());
+        }
         a.name = name.clone();
         out.insert(name, a);
     }
@@ -339,6 +401,7 @@ mod tests {
             title: "Title".into(),
             vendor: "vend".into(),
             form: BillingForm::Free,
+            key_id: None,
             zones: vec![],
             enabled_access: vec![],
             models_allow: vec![],
