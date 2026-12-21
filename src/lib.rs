@@ -1,0 +1,12 @@
+//! `caia` is letter `a` of `corbet-ai`: accounts and entitlements, form is data.
+//!
+//! Accounts are declarations in `accounts/` (one `<account>.toml` per account, file stem is the
+//! account name). Form is data on the account (`free`, `subscription`, `metered`, `credits`),
+//! never a separate letter. Offers are derived by `caim` at runtime, never stored here.
+
+pub mod account;
+
+pub use account::{
+    Account, AccountFloor, BillingForm, MeterKind, ObserverConfig, ObserverKind, PoolDecl, Zone,
+    load_accounts, validate_accounts, validate_argv_template,
+};

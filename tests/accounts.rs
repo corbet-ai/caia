@@ -1,0 +1,315 @@
+//! Integration tests over the shipped declarations in `accounts/`.
+//!
+//! Expected values are literals in this file (the values obtained by parsing the same file
+//! contents from the source tree); no other repository is read at test time.
+
+use std::collections::{BTreeMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use cai_a::{
+    Account, BillingForm, ObserverConfig, ObserverKind, PoolDecl, Zone, load_accounts,
+    validate_accounts,
+};
+
+fn accounts_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("accounts")
+}
+
+fn observer(kind: ObserverKind) -> ObserverConfig {
+    ObserverConfig {
+        kind,
+        provider: None,
+        group: None,
+        argv: vec![],
+        timeout_secs: 25,
+    }
+}
+
+fn pool(id: &str) -> PoolDecl {
+    PoolDecl {
+        id: id.into(),
+        quota_groups: vec![],
+        unit: "percent".into(),
+        capacity: 100.0,
+        protected_reserve: 30.0,
+        max_age_secs: 900,
+        unmetered: false,
+        lanes: 1,
+        shared_with: vec![],
+        observer: Some(observer(ObserverKind::None)),
+        retry_after_secs: None,
+    }
+}
+
+fn expected() -> BTreeMap<String, Account> {
+    let mut out: BTreeMap<String, Account> = BTreeMap::new();
+
+    let mut claude_example_pool = pool("example-claude/session");
+    claude_example_pool.observer = Some(ObserverConfig {
+        provider: Some("claude".into()),
+        kind: ObserverKind::Codexbar,
+        ..observer(ObserverKind::Codexbar)
+    });
+    out.insert(
+        "example-claude".into(),
+        Account {
+            name: "example-claude".into(),
+            title: "Claude Code (example account)".into(),
+            vendor: "anthropic".into(),
+            form: BillingForm::Subscription,
+            zones: vec![Zone::Public, Zone::Private],
+            enabled_access: vec!["claude-cli".into(), "claude-completion".into()],
+            models_allow: vec![],
+            notes: "Example subscription with a protected reserve.".into(),
+            review_only: false,
+            pools: vec![claude_example_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut second_pool = pool("example-claude-second/session");
+    second_pool.protected_reserve = 25.0;
+    out.insert(
+        "example-claude-second".into(),
+        Account {
+            name: "example-claude-second".into(),
+            title: "Claude Code (second example account)".into(),
+            vendor: "anthropic".into(),
+            form: BillingForm::Subscription,
+            zones: vec![Zone::Public, Zone::Private],
+            enabled_access: vec!["claude-remote-ssh".into()],
+            models_allow: vec![],
+            notes: "Second example account on another host, started over ssh (see h/cards/claude-remote.toml).".into(),
+            review_only: false,
+            pools: vec![second_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut codex_pool = pool("example-openai/session");
+    codex_pool.protected_reserve = 25.0;
+    codex_pool.observer = Some(ObserverConfig {
+        provider: Some("codex".into()),
+        kind: ObserverKind::Codexbar,
+        ..observer(ObserverKind::Codexbar)
+    });
+    out.insert(
+        "example-openai".into(),
+        Account {
+            name: "example-openai".into(),
+            title: "OpenAI Codex (example account)".into(),
+            vendor: "openai".into(),
+            form: BillingForm::Subscription,
+            zones: vec![Zone::Public, Zone::Private],
+            enabled_access: vec!["codex-cli".into()],
+            models_allow: vec![],
+            notes: "Reviews only.".into(),
+            review_only: true,
+            pools: vec![codex_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut fla_pool = pool("example-free/fleet");
+    fla_pool.protected_reserve = 0.0;
+    fla_pool.unmetered = true;
+    out.insert(
+        "example-free".into(),
+        Account {
+            name: "example-free".into(),
+            title: "FreeLLMAPI pool".into(),
+            vendor: "freellmapi".into(),
+            form: BillingForm::Free,
+            zones: vec![Zone::Public],
+            enabled_access: vec!["claude-fla".into()],
+            models_allow: vec![],
+            notes: "Upstream providers see every prompt.".into(),
+            review_only: false,
+            pools: vec![fla_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut gemini_pool = pool("example-google/gemini-models");
+    gemini_pool.quota_groups = vec!["gemini".into()];
+    gemini_pool.shared_with = vec!["google-gateway".into()];
+    gemini_pool.protected_reserve = 12.0;
+    gemini_pool.lanes = 4;
+    gemini_pool.observer = Some(ObserverConfig {
+        kind: ObserverKind::AgyUsage,
+        provider: None,
+        group: Some("Gemini Models".into()),
+        argv: vec!["agy".into(), "usage".into()],
+        timeout_secs: 20,
+    });
+    let mut claude_pool = pool("example-google/claude-and-gpt");
+    claude_pool.quota_groups = vec!["claude-and-gpt".into()];
+    claude_pool.protected_reserve = 8.0;
+    claude_pool.lanes = 4;
+    claude_pool.observer = Some(ObserverConfig {
+        kind: ObserverKind::AgyUsage,
+        provider: None,
+        group: Some("Claude and GPT models".into()),
+        argv: vec!["agy".into(), "usage".into()],
+        timeout_secs: 20,
+    });
+    out.insert(
+        "example-google".into(),
+        Account {
+            name: "example-google".into(),
+            title: "Google plan (agy)".into(),
+            vendor: "google".into(),
+            form: BillingForm::Subscription,
+            zones: vec![Zone::Public, Zone::Private],
+            enabled_access: vec!["agy-cli".into()],
+            models_allow: vec![],
+            notes: "One account exposing two separate quota pools read by `agy usage`.".into(),
+            review_only: false,
+            pools: vec![gemini_pool, claude_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut gateway_pool = pool("google-gateway/plan");
+    gateway_pool.quota_groups = vec!["gemini".into()];
+    gateway_pool.protected_reserve = 12.0;
+    gateway_pool.lanes = 4;
+    gateway_pool.observer = Some(ObserverConfig {
+        kind: ObserverKind::AgyUsage,
+        provider: None,
+        group: Some("Gemini Models".into()),
+        argv: vec!["agy".into(), "usage".into()],
+        timeout_secs: 20,
+    });
+    out.insert(
+        "google-gateway".into(),
+        Account {
+            name: "google-gateway".into(),
+            title: "Google through OpenCode".into(),
+            vendor: "google-gateway".into(),
+            form: BillingForm::Subscription,
+            zones: vec![Zone::Public, Zone::Private],
+            enabled_access: vec!["opencode-gateway".into()],
+            models_allow: vec![],
+            notes: "Shares the Gemini models meter with the Google plan through shared_with there."
+                .into(),
+            review_only: false,
+            pools: vec![gateway_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut local_pool = pool("example-local/gpu");
+    local_pool.unit = "slots".into();
+    local_pool.capacity = 1.0;
+    local_pool.protected_reserve = 0.0;
+    local_pool.unmetered = true;
+    out.insert(
+        "example-local".into(),
+        Account {
+            name: "example-local".into(),
+            title: "Local GPU runtime".into(),
+            vendor: "local".into(),
+            form: BillingForm::Free,
+            zones: vec![Zone::Public, Zone::Private, Zone::Confidential],
+            enabled_access: vec!["local-openai".into()],
+            models_allow: vec![],
+            notes: "Runs on local hardware; nothing leaves the machine.".into(),
+            review_only: false,
+            pools: vec![local_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    let mut go_pool = pool("example-metered/plan");
+    go_pool.protected_reserve = 0.0;
+    go_pool.lanes = 4;
+    go_pool.observer = Some(ObserverConfig {
+        provider: Some("opencodego".into()),
+        kind: ObserverKind::Codexbar,
+        ..observer(ObserverKind::Codexbar)
+    });
+    out.insert(
+        "example-metered".into(),
+        Account {
+            name: "example-metered".into(),
+            title: "OpenCode Go (pay per use)".into(),
+            vendor: "opencode-go".into(),
+            form: BillingForm::Metered,
+            zones: vec![Zone::Public],
+            enabled_access: vec!["claude-go".into()],
+            models_allow: vec![],
+            notes: "Restricted to the public zone.".into(),
+            review_only: false,
+            pools: vec![go_pool],
+            retry_after_secs: None,
+            floors: vec![],
+        },
+    );
+
+    out
+}
+
+fn fixtures() -> (
+    BTreeMap<String, HashSet<String>>,
+    BTreeMap<String, HashSet<String>>,
+) {
+    let sets: [(&str, &[&str], &[&str]); 7] = [
+        (
+            "anthropic",
+            &["claude-cli", "claude-remote-ssh", "claude-completion"],
+            &["haiku", "sonnet", "opus"],
+        ),
+        ("freellmapi", &["claude-fla"], &["auto"]),
+        ("google-gateway", &["opencode-gateway"], &["gemini-4-neon"]),
+        ("google", &["agy-cli"], &["gemini-4-neon-xhigh"]),
+        ("local", &["local-openai"], &["local-default"]),
+        ("openai", &["codex-cli"], &["gpt-6.3-astra"]),
+        ("opencode-go", &["claude-go"], &["deepseek-v4.1-flash"]),
+    ];
+    let mut access = BTreeMap::new();
+    let mut models = BTreeMap::new();
+    for (vendor, a, m) in sets {
+        access.insert(
+            vendor.to_owned(),
+            a.iter().map(|s| (*s).to_owned()).collect(),
+        );
+        models.insert(
+            vendor.to_owned(),
+            m.iter().map(|s| (*s).to_owned()).collect(),
+        );
+    }
+    (access, models)
+}
+
+#[test]
+fn shipped_accounts_parse_to_expected_literals() {
+    let loaded = load_accounts(&accounts_dir()).unwrap();
+    assert_eq!(loaded.len(), 8);
+    assert_eq!(loaded, expected());
+}
+
+#[test]
+fn shipped_accounts_round_trip_through_toml() {
+    let loaded = load_accounts(&accounts_dir()).unwrap();
+    for (name, account) in &loaded {
+        let text = toml::to_string(account).unwrap();
+        let mut reparsed: Account = toml::from_str(&text).unwrap();
+        reparsed.name = name.clone();
+        assert_eq!(&reparsed, account, "round-trip mismatch for {name}");
+    }
+}
+
+#[test]
+fn shipped_accounts_validate_against_fixture_vendors() {
+    let loaded = load_accounts(&accounts_dir()).unwrap();
+    let (access, models) = fixtures();
+    validate_accounts(&loaded, &access, &models, &HashSet::new()).unwrap();
+}
