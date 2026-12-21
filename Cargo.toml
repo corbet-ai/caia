@@ -13,6 +13,7 @@ path = "src/main.rs"
 anyhow = "1.0.105"
 caik = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caik.git", rev = "c96f49a81d8ce896b1d3a57c92ade091d6184404" }
 caio = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caio.git", rev = "6cc8dce6f99901f8b93694983ed4a4d880efd0b1" }
+caiv = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiv.git", rev = "8b0ce804b986e2c8e76a4a02d5aafc290d797071" }
 caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "41bc96efaed0d882605ccb14c1f282ff0a3462b6" }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }

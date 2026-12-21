@@ -71,6 +71,7 @@ dependencies = [
  "anyhow",
  "caik",
  "caio",
+ "caiv",
  "caiz",
  "clap",
  "serde",
@@ -113,6 +114,16 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "caiv"
+version = "0.1.0"
+source = "git+https://git.corbet.ch/corbet-ai/caiv.git?rev=8b0ce804b986e2c8e76a4a02d5aafc290d797071#8b0ce804b986e2c8e76a4a02d5aafc290d797071"
+dependencies = [
+ "anyhow",
+ "serde",
+ "toml",
 ]
 
 [[package]]

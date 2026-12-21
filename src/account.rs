@@ -11,6 +11,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use caik::{Holder, KeyKind, KeyRef, Registry};
 use caio::{MeterKind, ObserverConfig};
+use caiv::{BriefVia, validate_argv_template};
 use caiz::Zone;
 use serde::{Deserialize, Serialize};
 
@@ -39,15 +40,6 @@ impl fmt::Display for BillingForm {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
-}
-
-/// How the brief is passed to a subprocess (never in argv).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum BriefVia {
-    #[default]
-    Stdin,
-    FileArg,
 }
 
 fn default_capacity() -> f64 {
@@ -135,39 +127,6 @@ pub struct Account {
     /// Meter floors required before this account serves matching order kinds.
     #[serde(default)]
     pub floors: Vec<AccountFloor>,
-}
-
-/// Validate `argv` templates: `{brief}` is strictly forbidden (never put a brief in argv). Only
-/// `{model}` and `{brief_file}` are allowed.
-pub fn validate_argv_template(argv: &[String], brief_via: BriefVia, ctx: &str) -> Result<()> {
-    let mut has_brief_file = false;
-    for arg in argv {
-        let mut rest = arg.as_str();
-        while let Some(i) = rest.find('{') {
-            let after = &rest[i + 1..];
-            let Some(j) = after.find('}') else { break };
-            let name = &after[..j];
-            let word =
-                !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-            if word {
-                if name == "brief" {
-                    bail!(
-                        "{ctx}: forbidden placeholder {{brief}} in argv; pass brief via stdin or {{brief_file}}"
-                    );
-                }
-                if name == "brief_file" {
-                    has_brief_file = true;
-                } else if !matches!(name, "model" | "workdir" | "timeout_s") {
-                    bail!("{ctx}: unknown placeholder {{{name}}} in {arg:?}");
-                }
-            }
-            rest = &after[j + 1..];
-        }
-    }
-    if brief_via == BriefVia::FileArg && !has_brief_file {
-        bail!("{ctx}: brief_via = \"file-arg\" requires {{brief_file}} in argv");
-    }
-    Ok(())
 }
 
 /// A parse error without the text it is about: a secret may have been pasted into an

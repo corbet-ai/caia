@@ -11,7 +11,8 @@ holds only the code and the declaration types plus the shipped example declarati
 
 Zones are
 [`caiz`](https://git.corbet.ch/corbet-ai/caiz)'s; meter kinds and observer settings are
-[`caio`](https://git.corbet.ch/corbet-ai/caio)'s.
+[`caio`](https://git.corbet.ch/corbet-ai/caio)'s; the argv-template rules are
+[`caiv`](https://git.corbet.ch/corbet-ai/caiv)'s.
 
 ## Accounts
 
