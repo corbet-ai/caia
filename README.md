@@ -35,6 +35,13 @@ secret lies (a variable, a file, an entry). `caia` holds and prints no secret: a
 `key_id` that looks like one is refused, and parse errors name the line and what
 was expected, never the text.
 
+## Dates and sources
+
+Reset times and plan sizes age. An account or a pool says when and where they were
+read: `as_of = "YYYY-MM-DD"` and `source` (an address or a command); a pool without
+its own takes the account's. `check` names what has neither as a notice, not an
+error. Nothing is dated that was not read there.
+
 ## Commands
 
 The `caia` binary is read-only: it never observes quotas, never reserves slots, and never writes
@@ -57,7 +64,7 @@ run (unique pool ids, reserve/capacity/max-age/shared_with/floor-percent checks)
 line on stderr says vendor cross-checks were skipped.
 
 Exit `0` when every account is valid, `1` with one `account <name>: ...` line per error on
-stderr otherwise. `--json` prints `{"accounts": <count>, "errors": [...]}` to stdout and still
+stderr otherwise. `--json` prints `{"accounts": <count>, "errors": [...]}` (with `"notices": [...]` when there are any) to stdout and still
 exits `1` on errors.
 
 ### `caia list [--json]`

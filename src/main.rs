@@ -97,6 +97,9 @@ fn load_vendor_sets(dir: &Path) -> Result<VendorSets> {
 struct CheckReport {
     accounts: usize,
     errors: Vec<String>,
+    /// Reset times and plan sizes nobody has dated: no error.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    notices: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -162,8 +165,25 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                 }
                 None => {}
             }
+            let notices: Vec<String> = accounts
+                .values()
+                .filter(|a| a.undated() > 0)
+                .map(|a| {
+                    format!(
+                        "account {}: {} reset time or plan size facts without as_of and source",
+                        a.name,
+                        a.undated()
+                    )
+                })
+                .collect();
+            if !json {
+                for notice in &notices {
+                    eprintln!("notice: {notice}");
+                }
+            }
             if json {
                 let report = CheckReport {
+                    notices,
                     accounts: accounts.len(),
                     errors: errors.clone(),
                 };

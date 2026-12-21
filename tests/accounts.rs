@@ -38,6 +38,8 @@ fn pool(id: &str) -> PoolDecl {
         shared_with: vec![],
         observer: Some(observer(ObserverKind::None)),
         retry_after_secs: None,
+        as_of: None,
+        source: None,
     }
 }
 
@@ -58,6 +60,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["claude-cli".into(), "claude-completion".into()],
             models_allow: vec![],
@@ -79,6 +83,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["claude-remote-ssh".into()],
             models_allow: vec![],
@@ -105,6 +111,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "openai".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["codex-cli".into()],
             models_allow: vec![],
@@ -127,6 +135,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "freellmapi".into(),
             form: BillingForm::Free,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public],
             enabled_access: vec!["claude-fla".into()],
             models_allow: vec![],
@@ -169,6 +179,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["agy-cli".into()],
             models_allow: vec![],
@@ -199,6 +211,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google-gateway".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private],
             enabled_access: vec!["opencode-gateway".into()],
             models_allow: vec![],
@@ -224,6 +238,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "local".into(),
             form: BillingForm::Free,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public, Zone::Private, Zone::Confidential],
             enabled_access: vec!["local-openai".into()],
             models_allow: vec![],
@@ -251,6 +267,8 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "opencode-go".into(),
             form: BillingForm::Metered,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![Zone::Public],
             enabled_access: vec!["claude-go".into()],
             models_allow: vec![],
@@ -336,6 +354,8 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        as_of: None,
+        source: None,
         zones: vec![],
         enabled_access: vec!["missing".into()],
         models_allow: vec![],
@@ -355,6 +375,8 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        as_of: None,
+        source: None,
         zones: vec![],
         enabled_access: vec!["acc1".into()],
         models_allow: vec![],
@@ -421,4 +443,25 @@ fn a_parse_error_and_a_bad_key_id_never_repeat_the_value() {
         assert!(!shown.contains("ABCDEFGH"), "{shown}");
         assert!(shown.contains("a.toml"), "{shown}");
     }
+}
+
+#[test]
+fn a_reset_time_or_plan_size_is_dated_by_its_pool_or_its_account() {
+    let dated = "as_of = \"2026-12-22\"\nsource = \"https://example.invalid/plan\"\n";
+    let load = |account: &str, pool: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let body = format!(
+            "title = \"t\"\nvendor = \"v\"\nform = \"free\"\n{account}[[pools]]\nid = \"a/p\"\nunit = \"tokens\"\ncapacity = 5\nretry_after_secs = 60\n{pool}"
+        );
+        std::fs::write(dir.path().join("a.toml"), body).unwrap();
+        load_accounts(dir.path())
+    };
+    for (account, pool, undated) in [("", "", 2), (dated, "", 0), ("", dated, 0)] {
+        assert_eq!(
+            load(account, pool).unwrap()["a"].undated(),
+            undated,
+            "{account}{pool}"
+        );
+    }
+    assert!(load("as_of = \"yesterday\"\n", "").is_err());
 }

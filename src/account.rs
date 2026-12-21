@@ -93,6 +93,12 @@ pub struct PoolDecl {
     /// Declared cooldown in seconds when a quota refusal reports no reset time.
     #[serde(default)]
     pub retry_after_secs: Option<u64>,
+    /// Day the facts here were read, `YYYY-MM-DD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_of: Option<String>,
+    /// Where they were read: an address or a command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// Account and entitlement declaration (`a/<account>.toml`).
@@ -127,6 +133,43 @@ pub struct Account {
     /// Meter floors required before this account serves matching order kinds.
     #[serde(default)]
     pub floors: Vec<AccountFloor>,
+    /// Day the facts here were read, `YYYY-MM-DD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_of: Option<String>,
+    /// Where they were read: an address or a command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+/// Whether `text` is a calendar day written `YYYY-MM-DD`.
+fn is_day(text: &str) -> bool {
+    text.len() == 10
+        && text
+            .parse::<toml::value::Datetime>()
+            .is_ok_and(|d| d.date.is_some() && d.time.is_none())
+}
+
+impl Account {
+    /// What ages and is not dated: the reset times and plan sizes (a capacity in another
+    /// unit than percent) with no `as_of` and `source`, their pool's or the account's. A
+    /// notice, no error.
+    pub fn undated(&self) -> usize {
+        let account = usize::from(
+            self.retry_after_secs.is_some() && (self.as_of.is_none() || self.source.is_none()),
+        );
+        let pools: usize = self
+            .pools
+            .iter()
+            .filter(|p| {
+                (p.as_of.is_none() && self.as_of.is_none())
+                    || (p.source.is_none() && self.source.is_none())
+            })
+            .map(|p| {
+                usize::from(p.retry_after_secs.is_some()) + usize::from(p.unit != default_unit())
+            })
+            .sum();
+        account + pools
+    }
 }
 
 /// A parse error without the text it is about: a secret may have been pasted into an
@@ -203,6 +246,10 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?;
         if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
             bail!("parse {}: key_id is no key id", path.display());
+        }
+        let days = std::iter::once(&a.as_of).chain(a.pools.iter().map(|p| &p.as_of));
+        if days.flatten().any(|day| !is_day(day)) {
+            bail!("parse {}: as_of is not a day, YYYY-MM-DD", path.display());
         }
         a.name = name.clone();
         out.insert(name, a);
@@ -351,6 +398,8 @@ mod tests {
             shared_with: vec![],
             observer: None,
             retry_after_secs: None,
+            as_of: None,
+            source: None,
         }
     }
 
@@ -361,6 +410,8 @@ mod tests {
             vendor: "vend".into(),
             form: BillingForm::Free,
             key_id: None,
+            as_of: None,
+            source: None,
             zones: vec![],
             enabled_access: vec![],
             models_allow: vec![],
