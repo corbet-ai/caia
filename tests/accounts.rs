@@ -374,3 +374,12 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         ]
     );
 }
+
+#[test]
+fn brief_via_reexported_at_crate_root() {
+    let via: cai_a::BriefVia = cai_a::BriefVia::Stdin;
+    cai_a::validate_argv_template(&["tool".into(), "{model}".into()], via, "ctx").unwrap();
+    let via_file: cai_a::BriefVia = cai_a::BriefVia::FileArg;
+    cai_a::validate_argv_template(&["tool".into(), "{brief_file}".into()], via_file, "ctx")
+        .unwrap();
+}
