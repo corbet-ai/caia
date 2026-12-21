@@ -9,6 +9,7 @@ use std::fmt;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
+use cai_o::{MeterKind, ObserverConfig};
 use serde::{Deserialize, Serialize};
 
 /// Commercial form of an account (data field on `a/`, never a separate letter).
@@ -72,88 +73,6 @@ pub enum BriefVia {
     FileArg,
 }
 
-// NOTE: The `ObserverConfig`/`ObserverKind` and `MeterKind` copies below are wire-compatible
-// local stand-ins for the `cai-o` types, kept so this crate carries no dependency on
-// `corbet-ai/cai`. Slice 02 replaces them with the real `cai-o` types once `cai-o` has its
-// own repository.
-
-/// How an account pool's remaining quota is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ObserverKind {
-    #[default]
-    None,
-    Codexbar,
-    AgyUsage,
-    Ccusage,
-    OpencodeStats,
-    Command,
-}
-
-impl ObserverKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ObserverKind::None => "none",
-            ObserverKind::Codexbar => "codexbar",
-            ObserverKind::AgyUsage => "agy-usage",
-            ObserverKind::Ccusage => "ccusage",
-            ObserverKind::OpencodeStats => "opencode-stats",
-            ObserverKind::Command => "command",
-        }
-    }
-}
-
-/// Declared observer configuration attached to an account pool.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ObserverConfig {
-    #[serde(default)]
-    pub kind: ObserverKind,
-    #[serde(default)]
-    pub provider: Option<String>,
-    #[serde(default)]
-    pub group: Option<String>,
-    #[serde(default)]
-    pub argv: Vec<String>,
-    #[serde(default = "default_timeout_secs")]
-    pub timeout_secs: u64,
-}
-
-fn default_timeout_secs() -> u64 {
-    25
-}
-
-/// Closed set of recognized quota window meter kinds (never stores raw observer labels).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MeterKind {
-    #[serde(alias = "weekly")]
-    Week,
-    #[serde(alias = "5h", alias = "five_hour", alias = "five-hour-window")]
-    FiveHour,
-    #[serde(alias = "daily")]
-    Day,
-    #[serde(alias = "session")]
-    Session,
-}
-
-impl MeterKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            MeterKind::Week => "week",
-            MeterKind::FiveHour => "five-hour",
-            MeterKind::Day => "day",
-            MeterKind::Session => "session",
-        }
-    }
-}
-
-impl fmt::Display for MeterKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 fn default_capacity() -> f64 {
     100.0
 }
@@ -163,9 +82,7 @@ fn default_unit() -> String {
 }
 
 fn default_max_age_secs() -> u64 {
-    // Was `cai_o::DEFAULT_MAX_AGE_SECS`; the literal keeps this crate dependency-free (slice 02
-    // replaces the local stand-ins above with the real `cai-o` types).
-    900
+    cai_o::DEFAULT_MAX_AGE_SECS
 }
 
 /// Minimum remaining percent on a meter required before an offer serves orders of `kind`.
@@ -423,6 +340,8 @@ pub fn validate_accounts(
 
 #[cfg(test)]
 mod tests {
+    use cai_o::ObserverKind;
+
     use super::*;
 
     fn pool(id: &str) -> PoolDecl {

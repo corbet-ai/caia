@@ -7,6 +7,7 @@
 pub mod account;
 
 pub use account::{
-    Account, AccountFloor, BillingForm, MeterKind, ObserverConfig, ObserverKind, PoolDecl, Zone,
-    load_accounts, validate_accounts, validate_argv_template,
+    Account, AccountFloor, BillingForm, PoolDecl, Zone, load_accounts, validate_accounts,
+    validate_argv_template,
 };
+pub use cai_o::{MeterKind, ObserverConfig, ObserverKind};
