@@ -1,0 +1,16 @@
+title = "Claude Code (second example account)"
+vendor = "anthropic"
+form = "subscription"
+zones = ["public", "private"]
+enabled_access = ["claude-remote-ssh"]
+notes = "Second example account on another host, started over ssh (see h/cards/claude-remote.toml)."
+
+[[pools]]
+id = "example-claude-second/session"
+unit = "percent"
+capacity = 100.0
+lanes = 1
+protected_reserve = 25.0
+
+[pools.observer]
+kind = "none"

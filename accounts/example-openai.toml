@@ -1,0 +1,19 @@
+title = "OpenAI Codex (example account)"
+vendor = "openai"
+form = "subscription"
+zones = ["public", "private"]
+enabled_access = ["codex-cli"]
+review_only = true
+notes = "Reviews only."
+
+[[pools]]
+id = "example-openai/session"
+unit = "percent"
+capacity = 100.0
+lanes = 1
+protected_reserve = 25.0
+
+[pools.observer]
+kind = "codexbar"
+provider = "codex"
+timeout_secs = 25

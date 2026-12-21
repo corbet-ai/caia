@@ -1,0 +1,21 @@
+title = "Google through OpenCode"
+vendor = "google-gateway"
+form = "subscription"
+zones = ["public", "private"]
+enabled_access = ["opencode-gateway"]
+notes = "Shares the Gemini models meter with the Google plan through shared_with there."
+
+
+[[pools]]
+id = "google-gateway/plan"
+quota_groups = ["gemini"]
+unit = "percent"
+capacity = 100.0
+protected_reserve = 12.0
+lanes = 4
+
+[pools.observer]
+kind = "agy-usage"
+group = "Gemini Models"
+argv = ["agy", "usage"]
+timeout_secs = 20

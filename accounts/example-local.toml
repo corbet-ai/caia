@@ -1,0 +1,17 @@
+title = "Local GPU runtime"
+vendor = "local"
+form = "free"
+zones = ["public", "private", "confidential"]
+enabled_access = ["local-openai"]
+notes = "Runs on local hardware; nothing leaves the machine."
+
+[[pools]]
+id = "example-local/gpu"
+unit = "slots"
+capacity = 1.0
+protected_reserve = 0.0
+unmetered = true
+lanes = 1
+
+[pools.observer]
+kind = "none"

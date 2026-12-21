@@ -1,0 +1,18 @@
+title = "OpenCode Go (pay per use)"
+vendor = "opencode-go"
+form = "metered"
+zones = ["public"]
+enabled_access = ["claude-go"]
+notes = "Restricted to the public zone."
+
+[[pools]]
+id = "example-metered/plan"
+unit = "percent"
+capacity = 100.0
+lanes = 4
+protected_reserve = 0.0
+
+[pools.observer]
+kind = "codexbar"
+provider = "opencodego"
+timeout_secs = 25

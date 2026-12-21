@@ -1,0 +1,17 @@
+title = "FreeLLMAPI pool"
+vendor = "freellmapi"
+form = "free"
+zones = ["public"]
+enabled_access = ["claude-fla"]
+notes = "Upstream providers see every prompt."
+
+[[pools]]
+id = "example-free/fleet"
+unit = "percent"
+capacity = 100.0
+protected_reserve = 0.0
+unmetered = true
+lanes = 1
+
+[pools.observer]
+kind = "none"

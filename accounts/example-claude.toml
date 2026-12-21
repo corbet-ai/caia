@@ -1,0 +1,18 @@
+title = "Claude Code (example account)"
+vendor = "anthropic"
+form = "subscription"
+zones = ["public", "private"]
+enabled_access = ["claude-cli", "claude-completion"]
+notes = "Example subscription with a protected reserve."
+
+[[pools]]
+id = "example-claude/session"
+unit = "percent"
+capacity = 100.0
+lanes = 1
+protected_reserve = 30.0
+
+[pools.observer]
+kind = "codexbar"
+provider = "claude"
+timeout_secs = 25
