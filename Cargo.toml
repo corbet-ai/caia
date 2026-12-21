@@ -5,10 +5,16 @@ edition = "2024"
 description = "Accounts and entitlements: billing form, zones, quota pools, protected reserves (form is data)"
 publish = false
 
+[[bin]]
+name = "caia"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1.0.105"
 cai-o = { git = "https://git.corbet.ch/corbet-ai/cai.git", branch = "main", package = "cai-o" }
+clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 toml = "1.2.3"
 
 [dev-dependencies]
