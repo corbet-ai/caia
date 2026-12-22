@@ -297,8 +297,22 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .context("account file stem")?
             .to_owned();
         let text = std::fs::read_to_string(&path)?;
-        let mut a: Account = toml::from_str(&text)
-            .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?;
+        let wrong =
+            |e: toml::de::Error| anyhow!("parse {}: {}", path.display(), without_values(&e, &text));
+        // The file is the owner's own, so a field nobody reads is a mistake in it. Every type
+        // here refuses one itself but `caio`'s observer, which others read more leniently.
+        let mut unknown = false;
+        let mut a: Account =
+            serde_ignored::deserialize(toml::Deserializer::parse(&text).map_err(wrong)?, |_| {
+                unknown = true
+            })
+            .map_err(wrong)?;
+        if unknown {
+            bail!(
+                "parse {}: unknown field in a pool's observer",
+                path.display()
+            );
+        }
         if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
             bail!("parse {}: key_id is no key id", path.display());
         }
@@ -746,6 +760,23 @@ mod tests {
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("unknown placeholder"), "{}", errors[0]);
         assert!(!errors[0].contains("ABCDEFGH"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn an_unknown_observer_field_is_refused_and_not_named() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("alpha.toml"),
+            "title = \"A\"\nvendor = \"vend\"\nform = \"free\"\n[[pools]]\nid = \"alpha/p\"\n\
+             [pools.observer]\nkind = \"none\"\nsk_ant_ABCDEFGH = 1\n",
+        )
+        .unwrap();
+        let error = load_accounts(dir.path()).unwrap_err().to_string();
+        assert!(
+            error.ends_with("unknown field in a pool's observer"),
+            "{error}"
+        );
+        assert!(!error.contains("ABCDEFGH"), "{error}");
     }
 
     #[test]
