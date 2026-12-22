@@ -60,6 +60,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -84,6 +85,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -113,6 +115,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "openai".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -138,6 +141,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "freellmapi".into(),
             form: BillingForm::Free,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -183,6 +187,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -216,6 +221,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google-gateway".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -244,6 +250,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "local".into(),
             form: BillingForm::Free,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -274,6 +281,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "opencode-go".into(),
             form: BillingForm::Metered,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,
@@ -362,6 +370,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        serves: None,
         off: None,
         as_of: None,
         source: None,
@@ -384,6 +393,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        serves: None,
         off: None,
         as_of: None,
         source: None,
@@ -498,6 +508,33 @@ fn an_account_is_off_with_a_day_and_a_reason() {
         "off = { since = \"today\", reason = \"r\" }",
         "off = { since = \"2026-12-22\", reason = \" \" }",
         "off = { since = \"2026-12-22\" }",
+    ] {
+        assert!(load(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn serves_names_persons_and_organisations_and_nothing_else() {
+    let load = |line: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let body = format!("title = \"t\"\nvendor = \"v\"\nform = \"free\"\n{line}\n");
+        std::fs::write(dir.path().join("a.toml"), body).unwrap();
+        load_accounts(dir.path())
+    };
+    assert!(load("").unwrap()["a"].serves.is_none());
+    let both = load("serves = [\"ada@git.example.org\", \"git.example.org/acme\"]").unwrap();
+    assert_eq!(both["a"].serves.as_ref().unwrap().len(), 2);
+    for bad in [
+        "serves = []",
+        "serves = \"ada@git.example.org\"",
+        "serves = [\"ada\"]",
+        "serves = [\"Ada@git.example.org\"]",
+        "serves = [\"ada@localhost\"]",
+        "serves = [\"acme/widget\"]",
+        "serves = [\"git.example.org/acme/widget\"]",
+        "serves = [\"ada@git.example.org/acme\"]",
+        "serves = [\"git.example.org/\"]",
+        "serves = [\"ada@git.example.org\", \"\"]",
     ] {
         assert!(load(bad).is_err(), "{bad}");
     }

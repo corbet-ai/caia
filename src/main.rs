@@ -67,7 +67,7 @@ fn load_vendor_sets(dir: &Path) -> Result<VendorSets> {
 struct CheckReport {
     accounts: usize,
     errors: Vec<String>,
-    /// Reset times and plan sizes nobody has dated: no error.
+    /// Accounts for nobody named, and reset times and plan sizes nobody has dated: no error.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     notices: Vec<String>,
 }
@@ -86,6 +86,8 @@ struct ListRow {
     key_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     off: Option<caia::Off>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    serves: Option<Vec<String>>,
 }
 
 fn run_cli(cli: Cli) -> Result<ExitCode> {
@@ -137,17 +139,20 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                 }
                 None => {}
             }
-            let notices: Vec<String> = accounts
-                .values()
-                .filter(|a| a.undated() > 0)
-                .map(|a| {
-                    format!(
-                        "account {}: {} reset time or plan size facts without as_of and source",
-                        a.name,
-                        a.undated()
-                    )
-                })
-                .collect();
+            let unnamed = accounts.values().filter(|a| a.serves.is_none()).map(|a| {
+                format!(
+                    "account {}: no serves: a job that names its requester is not offered it",
+                    a.name
+                )
+            });
+            let undated = accounts.values().filter(|a| a.undated() > 0).map(|a| {
+                format!(
+                    "account {}: {} reset time or plan size facts without as_of and source",
+                    a.name,
+                    a.undated()
+                )
+            });
+            let notices: Vec<String> = unnamed.chain(undated).collect();
             if !json {
                 for notice in &notices {
                     eprintln!("notice: {notice}");
@@ -229,6 +234,7 @@ fn list_row(account: &caia::Account) -> ListRow {
         review_only: account.review_only,
         key_id: account.key_id.clone(),
         off: account.off.clone(),
+        serves: account.serves.clone(),
     }
 }
 

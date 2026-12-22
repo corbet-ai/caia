@@ -39,7 +39,7 @@ fn quoted(values: &[&str]) -> String {
 
 fn write_account(dir: &Path, name: &str, vendor: &str, access: &[&str], pools: &str) {
     let text = format!(
-        "title = \"{name} title\"\nvendor = \"{vendor}\"\nform = \"free\"\nzones = [\"public\"]\nenabled_access = [{}]\n{pools}",
+        "title = \"{name} title\"\nvendor = \"{vendor}\"\nform = \"free\"\nzones = [\"public\"]\nserves = [\"ada@git.example.org\"]\nenabled_access = [{}]\n{pools}",
         quoted(access)
     );
     std::fs::write(dir.join(format!("{name}.toml")), text).unwrap();
@@ -68,12 +68,12 @@ fn two_account_fixture() -> (tempfile::TempDir, tempfile::TempDir) {
     write_vendor(vendors.path(), "vend", &["acc1"], &["m1"]);
     // Write beta first so creation order differs from sort order.
     let beta = format!(
-        "title = \"Beta title\"\nvendor = \"vend\"\nform = \"subscription\"\nzones = [\"private\"]\nenabled_access = [\"acc1\"]\nmodels_allow = []\nreview_only = true\n{}",
+        "title = \"Beta title\"\nvendor = \"vend\"\nform = \"subscription\"\nzones = [\"private\"]\nenabled_access = [\"acc1\"]\nmodels_allow = []\nreview_only = true\nserves = [\"ada@git.example.org\"]\n{}",
         pool("beta/p")
     );
     std::fs::write(accounts.path().join("beta.toml"), beta).unwrap();
     let alpha = format!(
-        "title = \"Alpha title\"\nvendor = \"vend\"\nform = \"free\"\nzones = [\"public\", \"confidential\"]\nenabled_access = [\"acc1\"]\nmodels_allow = [\"m1\"]\n{}",
+        "title = \"Alpha title\"\nvendor = \"vend\"\nform = \"free\"\nzones = [\"public\", \"confidential\"]\nenabled_access = [\"acc1\"]\nmodels_allow = [\"m1\"]\nserves = [\"git.example.org/acme\"]\n{}",
         pool("alpha/p")
     );
     std::fs::write(accounts.path().join("alpha.toml"), alpha).unwrap();
@@ -436,4 +436,18 @@ fn a_key_id_is_held_against_the_registry_and_listed() {
 
     let listed = stdout(&caia(&["--accounts", dir, "list", "--json"]));
     assert!(listed.contains("\"key_id\":\"acme-main\""), "{listed}");
+}
+
+#[test]
+fn check_notes_an_account_that_serves_nobody_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = "title = \"t\"\nvendor = \"vend\"\nform = \"free\"\n";
+    std::fs::write(dir.path().join("gamma.toml"), body).unwrap();
+    let output = caia(&["check", "--accounts", dir.path().to_str().unwrap()]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("account gamma: no serves"),
+        "{}",
+        stderr(&output)
+    );
 }

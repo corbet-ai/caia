@@ -136,6 +136,12 @@ pub struct Account {
     /// Review-only account (Astra): never for builds, only reviewer orders. Pure data.
     #[serde(default)]
     pub review_only: bool,
+    /// Who may use this account: persons `<login>@<forge host>` and organisations
+    /// `<forge host>/<org>`. It serves a job whose requester, or the organisation of whose
+    /// repository, is listed. Once a job names its requester, an account without it is not
+    /// offered. A right: a reader that does not know it must refuse the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serves: Option<Vec<String>>,
     /// Present: the account is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off: Option<Off>,
@@ -153,6 +159,24 @@ pub struct Account {
     /// Where they were read: an address or a command.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+}
+
+/// Whether `text` names a person `<login>@<forge host>` or an organisation
+/// `<forge host>/<org>`, in lower case.
+fn is_party(text: &str) -> bool {
+    let plain =
+        |c: char, more: &str| c.is_ascii_lowercase() || c.is_ascii_digit() || more.contains(c);
+    let name = |s: &str| s.starts_with(|c| plain(c, "")) && s.chars().all(|c| plain(c, "._-"));
+    let host = |s: &str| {
+        s.contains('.')
+            && s.split('.')
+                .all(|label| !label.is_empty() && label.chars().all(|c| plain(c, "-")))
+    };
+    match (text.split_once('@'), text.split_once('/')) {
+        (Some((login, at)), None) => name(login) && host(at),
+        (None, Some((at, org))) => host(at) && name(org),
+        _ => false,
+    }
 }
 
 /// Whether `text` is a calendar day written `YYYY-MM-DD`.
@@ -272,6 +296,15 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?;
         if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
             bail!("parse {}: key_id is no key id", path.display());
+        }
+        if a.serves
+            .as_ref()
+            .is_some_and(|who| who.is_empty() || !who.iter().all(|one| is_party(one)))
+        {
+            bail!(
+                "parse {}: serves needs entries, each <login>@<forge host> or <forge host>/<org> in lower case",
+                path.display()
+            );
         }
         if a.off
             .as_ref()
@@ -451,6 +484,7 @@ mod tests {
             vendor: "vend".into(),
             form: BillingForm::Free,
             key_id: None,
+            serves: None,
             off: None,
             as_of: None,
             source: None,

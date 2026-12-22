@@ -42,6 +42,15 @@ read: `as_of = "YYYY-MM-DD"` and `source` (an address or a command); a pool with
 its own takes the account's. `check` names what has neither as a notice, not an
 error. Nothing is dated that was not read there.
 
+## Who an account serves
+
+`serves = ["ada@git.example.org", "git.example.org/acme"]` lists persons
+`<login>@<forge host>` and organisations `<forge host>/<org>`, in lower case. The
+account serves a job whose requester, or the organisation of whose repository, is
+listed. Once a job names its requester, an account without `serves` is not
+offered; `check` notes each such account. It is a right: a reader that does not
+know it must refuse the file.
+
 ## Switched off
 
 `off = { since = "YYYY-MM-DD", reason = "..." }` switches an account off: it is
@@ -79,7 +88,7 @@ exits `1` on errors.
 Print one row per account, sorted by account name: `name vendor form zones pools
 enabled_access` (space-separated, header line first; an empty list value prints as `-`).
 `--json` prints a JSON array of objects with keys `name`, `title`, `vendor`, `form`, `zones`,
-`pools` (pool ids), `enabled_access`, `review_only`, and `key_id` and `off` where declared. Exit `0`.
+`pools` (pool ids), `enabled_access`, `review_only`, and `key_id`, `serves` and `off` where declared. Exit `0`.
 
 `--help` works on both subcommands; unknown flags error via `clap` (exit `2`).
 
