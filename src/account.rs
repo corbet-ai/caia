@@ -384,7 +384,13 @@ pub fn validate_accounts(
                     &format!("account {} pool {} observer", account.name, pool.id),
                 )
             {
-                errors.push(format!("{e:#}"));
+                // caiv repeats an unknown placeholder and its argument; in an account
+                // file either may be a pasted secret.
+                let text = format!("{e:#}");
+                errors.push(match text.split_once(": unknown placeholder ") {
+                    Some((at, _)) => format!("{at}: unknown placeholder in observer argv"),
+                    None => text,
+                });
             }
         }
     }
@@ -659,6 +665,24 @@ mod tests {
         let errors = validate(&map_of(vec![a])).unwrap();
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("forbidden placeholder"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn an_unknown_observer_placeholder_is_not_repeated() {
+        let mut a = account("one");
+        let mut p = pool("one/p");
+        p.observer = Some(ObserverConfig {
+            kind: ObserverKind::Command,
+            provider: None,
+            group: None,
+            argv: vec!["tool".into(), "key={sk_ant_ABCDEFGH}".into()],
+            timeout_secs: 25,
+        });
+        a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("unknown placeholder"), "{}", errors[0]);
+        assert!(!errors[0].contains("ABCDEFGH"), "{}", errors[0]);
     }
 
     #[test]
