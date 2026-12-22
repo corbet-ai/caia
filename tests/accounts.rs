@@ -436,6 +436,11 @@ fn a_parse_error_and_a_bad_key_id_never_repeat_the_value() {
         format!("review_only = \"{secret}\""),
         format!("notes = \"{secret}"),
         format!("api_key = \"{secret}\""),
+        // As the name of a field.
+        format!("{secret} = \"x\""),
+        format!("\"{secret}\" = \"x\""),
+        format!("\"x`, expected {secret}\" = 1"),
+        format!("[{secret}]"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.toml"), format!("{head}{line}\n")).unwrap();
@@ -456,7 +461,8 @@ fn a_reset_time_or_plan_size_is_dated_by_its_pool_or_its_account() {
         std::fs::write(dir.path().join("a.toml"), body).unwrap();
         load_accounts(dir.path())
     };
-    for (account, pool, undated) in [("", "", 2), (dated, "", 0), ("", dated, 0)] {
+    let blank = "as_of = \"2026-12-22\"\nsource = \" \"\n";
+    for (account, pool, undated) in [("", "", 2), (dated, "", 0), ("", dated, 0), ("", blank, 2)] {
         assert_eq!(
             load(account, pool).unwrap()["a"].undated(),
             undated,

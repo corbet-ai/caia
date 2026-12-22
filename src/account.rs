@@ -149,20 +149,25 @@ fn is_day(text: &str) -> bool {
             .is_ok_and(|d| d.date.is_some() && d.time.is_none())
 }
 
+/// An `as_of` or `source` that says something.
+fn stated(value: &Option<String>) -> bool {
+    value.as_deref().is_some_and(|v| !v.trim().is_empty())
+}
+
 impl Account {
     /// What ages and is not dated: the reset times and plan sizes (a capacity in another
     /// unit than percent) with no `as_of` and `source`, their pool's or the account's. A
     /// notice, no error.
     pub fn undated(&self) -> usize {
         let account = usize::from(
-            self.retry_after_secs.is_some() && (self.as_of.is_none() || self.source.is_none()),
+            self.retry_after_secs.is_some() && !(stated(&self.as_of) && stated(&self.source)),
         );
         let pools: usize = self
             .pools
             .iter()
             .filter(|p| {
-                (p.as_of.is_none() && self.as_of.is_none())
-                    || (p.source.is_none() && self.source.is_none())
+                !(stated(&p.as_of) || stated(&self.as_of))
+                    || !(stated(&p.source) || stated(&self.source))
             })
             .map(|p| {
                 usize::from(p.retry_after_secs.is_some()) + usize::from(p.unit != default_unit())
@@ -176,10 +181,17 @@ impl Account {
 /// account file, and `caia` must not print one.
 fn without_values(e: &toml::de::Error, text: &str) -> String {
     let message = e.message();
-    // Names of fields are ours to say; of a refused value only what was expected.
+    // Names of our fields are ours to say. An unknown field's name is the file's, and
+    // of a refused value only what was expected may be told.
     let typed = ["invalid type:", "invalid value:", "unknown variant "];
-    let what = if message.starts_with("unknown field ") || message.starts_with("missing field ") {
+    let what = if message.starts_with("missing field ") {
         message.to_owned()
+    } else if message.starts_with("unknown field ") {
+        // The last one is serde's own, whatever the name holds.
+        match message.rsplit_once(", expected ") {
+            Some((_, expected)) => format!("unknown field, expected {expected}"),
+            None => "unknown field".to_owned(),
+        }
     } else {
         match message.rsplit_once(", expected ") {
             Some((_, expected)) if typed.iter().any(|t| message.starts_with(t)) => {
