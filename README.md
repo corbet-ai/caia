@@ -45,7 +45,8 @@ error. Nothing is dated that was not read there.
 ## Who an account serves
 
 `serves = ["ada@git.example.org", "git.example.org/acme"]` lists persons
-`<login>@<forge host>` and organisations `<forge host>/<org>`, in lower case. The
+`<login>@<forge host>` (a bot's login ends in `[bot]`) and organisations
+`<forge host>/<org>`, in lower case. The
 account serves a job whose requester, or the organisation of whose repository, is
 listed. Once a job names its requester, an account without `serves` is not
 offered; `check` notes each such account. It is a right: a reader that does not

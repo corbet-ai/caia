@@ -162,19 +162,24 @@ pub struct Account {
 }
 
 /// Whether `text` names a person `<login>@<forge host>` or an organisation
-/// `<forge host>/<org>`, in lower case.
+/// `<forge host>/<org>`, in lower case. A person is spelled as `caie` takes a reviewer: a
+/// bot's login ends in `[bot]`.
 fn is_party(text: &str) -> bool {
-    let plain =
-        |c: char, more: &str| c.is_ascii_lowercase() || c.is_ascii_digit() || more.contains(c);
-    let name = |s: &str| s.starts_with(|c| plain(c, "")) && s.chars().all(|c| plain(c, "._-"));
-    let host = |s: &str| {
-        s.contains('.')
-            && s.split('.')
-                .all(|label| !label.is_empty() && label.chars().all(|c| plain(c, "-")))
+    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+    // Letters and digits at both ends, `also` between them.
+    let part = |s: &str, also: &str| {
+        s.starts_with(plain)
+            && s.ends_with(plain)
+            && s.chars().all(|c| plain(c) || also.contains(c))
     };
+    let host = |s: &str| s.contains('.') && s.split('.').all(|label| part(label, "-"));
     match (text.split_once('@'), text.split_once('/')) {
-        (Some((login, at)), None) => name(login) && host(at),
-        (None, Some((at, org))) => host(at) && name(org),
+        (Some((login, at)), None) => {
+            part(login.strip_suffix("[bot]").unwrap_or(login), "-_.") && host(at)
+        }
+        (None, Some((at, org))) => {
+            host(at) && org.starts_with(plain) && org.chars().all(|c| plain(c) || "._-".contains(c))
+        }
         _ => false,
     }
 }

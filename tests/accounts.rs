@@ -524,7 +524,14 @@ fn serves_names_persons_and_organisations_and_nothing_else() {
     assert!(load("").unwrap()["a"].serves.is_none());
     let both = load("serves = [\"ada@git.example.org\", \"git.example.org/acme\"]").unwrap();
     assert_eq!(both["a"].serves.as_ref().unwrap().len(), 2);
+    assert!(load("serves = [\"renovate[bot]@git.example.org\"]").is_ok());
     for bad in [
+        "serves = [\"[bot]@git.example.org\"]",
+        "serves = [\"ada[bot][bot]@git.example.org\"]",
+        "serves = [\"ada[Bot]@git.example.org\"]",
+        "serves = [\"git.example.org/acme[bot]\"]",
+        "serves = [\"ada.@git.example.org\"]",
+        "serves = [\"ada@-git.example.org\"]",
         "serves = []",
         "serves = \"ada@git.example.org\"",
         "serves = [\"ada\"]",
