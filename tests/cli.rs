@@ -53,7 +53,7 @@ fn write_vendor(dir: &Path, vendor: &str, access: &[&str], models: &[&str]) {
     let mut text = format!("title = \"{vendor} title\"\n");
     for id in access {
         text.push_str(&format!(
-            "\n[[access]]\nid = \"{id}\"\npath = \"h\"\nargv = [\"true\"]\n"
+            "\n[[access]]\nid = \"{id}\"\nharness = \"h\"\npath = \"h\"\ntimeout_secs = 60\nargv = [\"true\"]\n"
         ));
     }
     for id in models {

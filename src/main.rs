@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use caia::{load_accounts, validate_accounts, validate_keys};
 use clap::{Parser, Subcommand};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Accounts and entitlements (form is data): inspect and validate account declarations.
 #[derive(Parser)]
@@ -47,48 +47,18 @@ enum Cmd {
     },
 }
 
-/// Minimal vendor view for the CLI's cross-checks: the file stem is the vendor name, and only
-/// the access and model ids are needed. Unknown and extra fields are ignored so shipped-shaped
-/// vendor files parse without porting the full vendor types here.
-#[derive(Debug, Deserialize)]
-struct VendorLite {
-    #[serde(default)]
-    access: Vec<LiteId>,
-    #[serde(default)]
-    models: Vec<LiteId>,
-}
-
-#[derive(Debug, Deserialize)]
-struct LiteId {
-    id: String,
-}
-
 type VendorSets = (
     BTreeMap<String, HashSet<String>>,
     BTreeMap<String, HashSet<String>>,
 );
 
 fn load_vendor_sets(dir: &Path) -> Result<VendorSets> {
-    let mut access: BTreeMap<String, HashSet<String>> = BTreeMap::new();
-    let mut models: BTreeMap<String, HashSet<String>> = BTreeMap::new();
-    for entry in std::fs::read_dir(dir).with_context(|| format!("cannot read {}", dir.display()))? {
-        let path = entry?.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("toml") {
-            continue;
-        }
-        let name = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .context("vendor file stem")?
-            .to_owned();
-        let text = std::fs::read_to_string(&path)?;
-        let vendor: VendorLite =
-            toml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
-        access.insert(
-            name.clone(),
-            vendor.access.iter().map(|a| a.id.clone()).collect(),
-        );
-        models.insert(name, vendor.models.iter().map(|m| m.id.clone()).collect());
+    let mut access = BTreeMap::new();
+    let mut models = BTreeMap::new();
+    for (name, vendor) in caiv::load_vendors(dir)? {
+        let ids: HashSet<String> = vendor.access.into_iter().map(|a| a.id).collect();
+        access.insert(name.clone(), ids);
+        models.insert(name, vendor.models.into_iter().map(|m| m.id).collect());
     }
     Ok((access, models))
 }

@@ -58,7 +58,7 @@ Global flags (accepted before or after the subcommand name):
 ### `caia check [--json]`
 
 Validate the accounts with the crate validator. With `--vendors`, vendor access/model sets are
-built from each `*.toml` file in that directory (the file stem is the vendor name) and the
+read by `caiv` (a vendor file it refuses fails the check; the file stem is the vendor name) and the
 account cross-checks run against them. Without `--vendors`, only the vendor-independent rules
 run (unique pool ids, reserve/capacity/max-age/shared_with/floor-percent checks), and a note
 line on stderr says vendor cross-checks were skipped.
