@@ -84,6 +84,8 @@ struct ListRow {
     review_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     key_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    off: Option<caia::Off>,
 }
 
 fn run_cli(cli: Cli) -> Result<ExitCode> {
@@ -181,9 +183,14 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                 writeln!(out, "name vendor form zones pools enabled_access")?;
                 for account in accounts.values() {
                     let row = list_row(account);
+                    let off = row
+                        .off
+                        .as_ref()
+                        .map(|off| format!(" (off since {})", off.since))
+                        .unwrap_or_default();
                     writeln!(
                         out,
-                        "{} {} {} {} {} {}",
+                        "{} {} {} {} {} {}{off}",
                         row.name,
                         row.vendor,
                         row.form,
@@ -221,6 +228,7 @@ fn list_row(account: &caia::Account) -> ListRow {
         enabled_access: account.enabled_access.clone(),
         review_only: account.review_only,
         key_id: account.key_id.clone(),
+        off: account.off.clone(),
     }
 }
 

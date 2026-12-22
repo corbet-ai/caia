@@ -101,6 +101,17 @@ pub struct PoolDecl {
     pub source: Option<String>,
 }
 
+/// An account that is switched off. It is never offered by itself, not even when it is the
+/// only one that could serve; a job may still name it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Off {
+    /// Day it was switched off, `YYYY-MM-DD`.
+    pub since: String,
+    /// Why.
+    pub reason: String,
+}
+
 /// Account and entitlement declaration (`a/<account>.toml`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,6 +136,9 @@ pub struct Account {
     /// Review-only account (Astra): never for builds, only reviewer orders. Pure data.
     #[serde(default)]
     pub review_only: bool,
+    /// Present: the account is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off: Option<Off>,
     #[serde(default)]
     pub pools: Vec<PoolDecl>,
     /// Declared cooldown in seconds when a quota refusal reports no reset time.
@@ -258,6 +272,15 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?;
         if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
             bail!("parse {}: key_id is no key id", path.display());
+        }
+        if a.off
+            .as_ref()
+            .is_some_and(|off| !is_day(&off.since) || off.reason.trim().is_empty())
+        {
+            bail!(
+                "parse {}: off needs since (YYYY-MM-DD) and a reason",
+                path.display()
+            );
         }
         let days = std::iter::once(&a.as_of).chain(a.pools.iter().map(|p| &p.as_of));
         if days.flatten().any(|day| !is_day(day)) {
@@ -428,6 +451,7 @@ mod tests {
             vendor: "vend".into(),
             form: BillingForm::Free,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![],

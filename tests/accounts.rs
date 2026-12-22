@@ -60,6 +60,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private],
@@ -83,6 +84,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "anthropic".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private],
@@ -111,6 +113,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "openai".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private],
@@ -135,6 +138,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "freellmapi".into(),
             form: BillingForm::Free,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public],
@@ -179,6 +183,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private],
@@ -211,6 +216,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "google-gateway".into(),
             form: BillingForm::Subscription,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private],
@@ -238,6 +244,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "local".into(),
             form: BillingForm::Free,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public, Zone::Private, Zone::Confidential],
@@ -267,6 +274,7 @@ fn expected() -> BTreeMap<String, Account> {
             vendor: "opencode-go".into(),
             form: BillingForm::Metered,
             key_id: None,
+            off: None,
             as_of: None,
             source: None,
             zones: vec![Zone::Public],
@@ -354,6 +362,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        off: None,
         as_of: None,
         source: None,
         zones: vec![],
@@ -375,6 +384,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
         vendor: "vend".into(),
         form: BillingForm::Free,
         key_id: None,
+        off: None,
         as_of: None,
         source: None,
         zones: vec![],
@@ -470,4 +480,25 @@ fn a_reset_time_or_plan_size_is_dated_by_its_pool_or_its_account() {
         );
     }
     assert!(load("as_of = \"yesterday\"\n", "").is_err());
+}
+
+#[test]
+fn an_account_is_off_with_a_day_and_a_reason() {
+    let load = |line: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let body = format!("title = \"t\"\nvendor = \"v\"\nform = \"free\"\n{line}\n");
+        std::fs::write(dir.path().join("a.toml"), body).unwrap();
+        load_accounts(dir.path())
+    };
+    assert!(load("").unwrap()["a"].off.is_none());
+    let off = load("off = { since = \"2026-12-22\", reason = \"r\" }").unwrap();
+    assert_eq!(off["a"].off.as_ref().unwrap().reason, "r");
+    for bad in [
+        "off = true",
+        "off = { since = \"today\", reason = \"r\" }",
+        "off = { since = \"2026-12-22\", reason = \" \" }",
+        "off = { since = \"2026-12-22\" }",
+    ] {
+        assert!(load(bad).is_err(), "{bad}");
+    }
 }

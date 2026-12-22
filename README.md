@@ -42,6 +42,13 @@ read: `as_of = "YYYY-MM-DD"` and `source` (an address or a command); a pool with
 its own takes the account's. `check` names what has neither as a notice, not an
 error. Nothing is dated that was not read there.
 
+## Switched off
+
+`off = { since = "YYYY-MM-DD", reason = "..." }` switches an account off: it is
+never offered by itself, not even when it is the only one; a job may still name
+it. A reader that does not know `off` must not offer the account either, so it
+refuses the file. `list` marks such an account.
+
 ## Commands
 
 The `caia` binary is read-only: it never observes quotas, never reserves slots, and never writes
@@ -72,7 +79,7 @@ exits `1` on errors.
 Print one row per account, sorted by account name: `name vendor form zones pools
 enabled_access` (space-separated, header line first; an empty list value prints as `-`).
 `--json` prints a JSON array of objects with keys `name`, `title`, `vendor`, `form`, `zones`,
-`pools` (pool ids), `enabled_access`, `review_only`, and `key_id` where declared. Exit `0`.
+`pools` (pool ids), `enabled_access`, `review_only`, and `key_id` and `off` where declared. Exit `0`.
 
 `--help` works on both subcommands; unknown flags error via `clap` (exit `2`).
 
