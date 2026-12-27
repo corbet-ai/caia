@@ -490,3 +490,56 @@ fn check_fails_for_unknown_floor_model_and_skips_without_vendors() {
     let out = caia(&["check", "--accounts", accounts.path().to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
 }
+
+#[test]
+fn check_json_reports_a_file_that_does_not_load() {
+    let (accounts, vendors) = two_account_fixture();
+    std::fs::write(accounts.path().join("bad.toml"), "not toml [").unwrap();
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
+    assert_eq!(report.get("accounts"), Some(&serde_json::Value::Null));
+    let error = report["errors"][0].as_str().unwrap();
+    assert!(error.contains("bad.toml"), "{error}");
+
+    // The same file without --json keeps its old ending, and wrong usage stays 2.
+    let output = check_fails(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert_eq!(caia(&["check", "--json", "--bogus"]).status.code(), Some(2));
+
+    // The sound fixture still answers with a count and no error.
+    std::fs::remove_file(accounts.path().join("bad.toml")).unwrap();
+    let output = check_json(accounts.path(), vendors.path());
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
+    assert_eq!(report["accounts"], 2);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_json_load_error_reports_write_error_on_full_stdout() {
+    use std::fs::OpenOptions;
+    use std::process::Stdio;
+
+    let (accounts, vendors) = two_account_fixture();
+    std::fs::write(accounts.path().join("bad.toml"), "not toml [").unwrap();
+    let full = OpenOptions::new().write(true).open("/dev/full").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_caia"))
+        .args([
+            "check",
+            "--accounts",
+            accounts.path().to_str().unwrap(),
+            "--vendors",
+            vendors.path().to_str().unwrap(),
+            "--json",
+        ])
+        .stdout(Stdio::from(full))
+        .output()
+        .expect("run caia binary");
+    let err = stderr(&output);
+    assert_eq!(output.status.code(), Some(2), "stderr: {err}");
+    assert!(!err.contains("panicked"), "stderr: {err}");
+    assert!(err.contains("bad.toml"), "stderr: {err}");
+    assert!(err.lines().count() >= 2, "stderr: {err}");
+}

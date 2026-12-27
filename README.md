@@ -82,7 +82,9 @@ line on stderr says vendor cross-checks were skipped.
 
 Exit `0` when every account is valid, `1` with one `account <name>: ...` line per error on
 stderr otherwise. `--json` prints `{"accounts": <count>, "errors": [...]}` (with `"notices": [...]` when there are any) to stdout and still
-exits `1` on errors.
+exits `1` on errors. This holds too when a declaration (account, vendor file or key
+registry) cannot be read or parsed: `errors` then holds that reason and `accounts` is
+`null`. Without `--json` such a failure exits `2`. Wrong usage always exits `2`.
 
 ### `caia list [--json]`
 

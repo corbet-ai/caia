@@ -65,7 +65,8 @@ fn load_vendor_sets(dir: &Path) -> Result<VendorSets> {
 
 #[derive(Serialize)]
 struct CheckReport {
-    accounts: usize,
+    /// `null` when the check could not be run: nothing was counted.
+    accounts: Option<usize>,
     errors: Vec<String>,
     /// Accounts for nobody named, and reset times and plan sizes nobody has dated: no error.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -164,7 +165,7 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
             if json {
                 let report = CheckReport {
                     notices,
-                    accounts: accounts.len(),
+                    accounts: Some(accounts.len()),
                     errors: errors.clone(),
                 };
                 println!("{}", serde_json::to_string(&report)?);
@@ -243,13 +244,33 @@ fn list_row(account: &caia::Account) -> ListRow {
 }
 
 fn main() -> ExitCode {
-    match run_cli(Cli::parse()) {
+    let cli = Cli::parse();
+    let json_check = matches!(cli.command, Cmd::Check { json: true });
+    match run_cli(cli) {
         Ok(code) => code,
         Err(e) => {
             // clap parse errors exit 2 inside `Cli::parse`; reaching here means
             // loading or serialisation failed.
             eprintln!("caia: {e:#}");
-            ExitCode::from(2)
+            if !json_check {
+                return ExitCode::from(2);
+            }
+            // Whoever asked for JSON gets the reason as JSON too.
+            let report = CheckReport {
+                accounts: None,
+                errors: vec![format!("{e:#}")],
+                notices: Vec::new(),
+            };
+            let mut out = io::stdout().lock();
+            if let Err(err) = serde_json::to_writer(&mut out, &report)
+                .map_err(io::Error::from)
+                .and_then(|()| writeln!(out))
+                .and_then(|()| out.flush())
+            {
+                eprintln!("caia: {err}");
+                return ExitCode::from(2);
+            }
+            ExitCode::from(1)
         }
     }
 }
