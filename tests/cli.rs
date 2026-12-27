@@ -451,3 +451,42 @@ fn check_notes_an_account_that_serves_nobody_named() {
         stderr(&output)
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn list_reports_write_error_on_full_stdout() {
+    use std::fs::OpenOptions;
+    use std::process::Stdio;
+
+    let (accounts, _vendors) = two_account_fixture();
+    let dir = accounts.path().to_str().unwrap();
+    for args in [
+        &["list", "--accounts", dir][..],
+        &["list", "--accounts", dir, "--json"],
+    ] {
+        let full = OpenOptions::new().write(true).open("/dev/full").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_caia"))
+            .args(args)
+            .stdout(Stdio::from(full))
+            .output()
+            .expect("run caia binary");
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
+    }
+}
+
+#[test]
+fn check_fails_for_unknown_floor_model_and_skips_without_vendors() {
+    let accounts = tempfile::tempdir().unwrap();
+    let vendors = tempfile::tempdir().unwrap();
+    write_vendor(vendors.path(), "anthropic", &["claude-cli"], &["opus"]);
+    let body = "title = \"A\"\nvendor = \"anthropic\"\nform = \"subscription\"\nserves = [\"ada@git.example.org\"]\nenabled_access = [\"claude-cli\"]\n[[floors]]\nkind = \"planning\"\nmeter = \"week\"\nmin_percent = 20.0\nmodels = [\"opuss\"]\n";
+    std::fs::write(accounts.path().join("alpha.toml"), body).unwrap();
+
+    let out = check_fails(accounts.path(), vendors.path());
+    assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+    assert!(stderr(&out).contains("opuss"), "{}", stderr(&out));
+
+    let out = caia(&["check", "--accounts", accounts.path().to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+}

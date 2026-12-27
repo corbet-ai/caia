@@ -117,10 +117,13 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                         .entry(account.vendor.clone())
                         .or_default()
                         .extend(account.enabled_access.iter().cloned());
-                    models
-                        .entry(account.vendor.clone())
-                        .or_default()
-                        .extend(account.models_allow.iter().cloned());
+                    models.entry(account.vendor.clone()).or_default().extend(
+                        account
+                            .models_allow
+                            .iter()
+                            .chain(account.floors.iter().flat_map(|f| f.models.iter()))
+                            .cloned(),
+                    );
                 }
                 (access, models)
             } else {
@@ -205,6 +208,7 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                     )?;
                 }
             }
+            out.flush()?;
             Ok(ExitCode::SUCCESS)
         }
     }

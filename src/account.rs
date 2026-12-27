@@ -202,15 +202,15 @@ impl Account {
     /// unit than percent) with no `as_of` and `source`, their pool's or the account's. A
     /// notice, no error.
     pub fn undated(&self) -> usize {
-        let account = usize::from(
-            self.retry_after_secs.is_some() && !(stated(&self.as_of) && stated(&self.source)),
-        );
+        let account_dated = stated(&self.as_of) && stated(&self.source);
+        let account = usize::from(self.retry_after_secs.is_some() && !account_dated);
         let pools: usize = self
             .pools
             .iter()
             .filter(|p| {
-                !(stated(&p.as_of) || stated(&self.as_of))
-                    || !(stated(&p.source) || stated(&self.source))
+                let pool_dated = (stated(&p.as_of) && stated(&p.source))
+                    || (!stated(&p.as_of) && !stated(&p.source) && account_dated);
+                !pool_dated
             })
             .map(|p| {
                 usize::from(p.retry_after_secs.is_some()) + usize::from(p.unit != default_unit())
@@ -403,6 +403,16 @@ pub fn validate_accounts(
                     ));
                 }
             }
+            for f in &account.floors {
+                for mid in &f.models {
+                    if !v_models.contains(mid) {
+                        errors.push(format!(
+                            "account {}: floor model {:?} not declared on vendor {}",
+                            account.name, mid, account.vendor
+                        ));
+                    }
+                }
+            }
         }
         let floor_ctx = format!("account {}", account.name);
         for f in &account.floors {
@@ -412,16 +422,24 @@ pub fn validate_accounts(
             if !pool_ids.insert(pool.id.as_str()) {
                 errors.push(format!("duplicate pool id {:?} across accounts", pool.id));
             }
-            if pool.protected_reserve < 0.0 || !pool.protected_reserve.is_finite() {
+            let reserve_ok = pool.protected_reserve >= 0.0 && pool.protected_reserve.is_finite();
+            if !reserve_ok {
                 errors.push(format!(
                     "account {}: pool {} has invalid protected_reserve",
                     account.name, pool.id
                 ));
             }
-            if pool.capacity < 0.0 || !pool.capacity.is_finite() {
+            let capacity_ok = pool.capacity >= 0.0 && pool.capacity.is_finite();
+            if !capacity_ok {
                 errors.push(format!(
                     "account {}: pool {} has invalid capacity",
                     account.name, pool.id
+                ));
+            }
+            if reserve_ok && capacity_ok && pool.protected_reserve > pool.capacity {
+                errors.push(format!(
+                    "account {}: pool {} has protected_reserve ({}) exceeding capacity ({})",
+                    account.name, pool.id, pool.protected_reserve, pool.capacity
                 ));
             }
             if pool.max_age_secs == 0 {
@@ -822,5 +840,51 @@ mod tests {
         let obs: ObserverConfig = toml::from_str("kind = \"agy-usage\"\n").unwrap();
         assert_eq!(obs.timeout_secs, 25);
         assert_eq!(obs.kind, ObserverKind::AgyUsage);
+    }
+
+    #[test]
+    fn rejects_unknown_floor_model() {
+        let mut a = account("one");
+        a.floors = vec![AccountFloor {
+            kind: "planning".into(),
+            meter: MeterKind::Week,
+            min_percent: 20.0,
+            models: vec!["missing".into()],
+        }];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("floor"), "{}", errors[0]);
+        assert!(errors[0].contains("missing"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn rejects_reserve_exceeding_capacity() {
+        let mut a = account("one");
+        let mut p = pool("one/p");
+        p.unit = "slots".into();
+        p.capacity = 1.0;
+        p.protected_reserve = 25.0;
+        a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
+        assert!(errors[0].contains("capacity"), "{}", errors[0]);
+
+        let mut a = account("one");
+        let mut p = pool("one/p");
+        p.capacity = 100.0;
+        p.protected_reserve = 150.0;
+        a.pools = vec![p];
+        let errors = validate(&map_of(vec![a])).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
+        assert!(errors[0].contains("capacity"), "{}", errors[0]);
+
+        let mut a = account("one");
+        let mut p = pool("one/p");
+        p.capacity = 100.0;
+        p.protected_reserve = 100.0;
+        a.pools = vec![p];
+        assert!(validate(&map_of(vec![a])).unwrap().is_empty());
     }
 }

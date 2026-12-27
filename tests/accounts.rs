@@ -546,3 +546,21 @@ fn serves_names_persons_and_organisations_and_nothing_else() {
         assert!(load(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn split_as_of_and_source_across_account_and_pool_is_undated() {
+    let load = |account: &str, pool: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let body = format!(
+            "title = \"t\"\nvendor = \"v\"\nform = \"free\"\n{account}[[pools]]\nid = \"a/p\"\nunit = \"tokens\"\ncapacity = 5\nretry_after_secs = 60\n{pool}"
+        );
+        std::fs::write(dir.path().join("a.toml"), body).unwrap();
+        load_accounts(dir.path()).unwrap()
+    };
+    let only_day = "as_of = \"2026-12-22\"\n";
+    let only_src = "source = \"https://example.invalid/plan\"\n";
+    let both = "as_of = \"2026-12-22\"\nsource = \"https://example.invalid/plan\"\n";
+    for (account, pool) in [(only_day, only_src), (only_src, only_day), (both, only_src)] {
+        assert_eq!(load(account, pool)["a"].undated(), 2, "{account}{pool}");
+    }
+}
