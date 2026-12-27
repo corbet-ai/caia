@@ -643,7 +643,11 @@ mod tests {
         a.pools = vec![p];
         let errors = validate(&map_of(vec![a])).unwrap();
         assert_eq!(errors.len(), 1, "{errors:?}");
-        assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
+        assert!(
+            errors[0].contains("invalid protected_reserve"),
+            "{}",
+            errors[0]
+        );
 
         let mut a = account("one");
         let mut p = pool("one/p");
@@ -651,7 +655,7 @@ mod tests {
         a.pools = vec![p];
         let errors = validate(&map_of(vec![a])).unwrap();
         assert_eq!(errors.len(), 1, "{errors:?}");
-        assert!(errors[0].contains("capacity"), "{}", errors[0]);
+        assert!(errors[0].contains("invalid capacity"), "{}", errors[0]);
     }
 
     #[test]

@@ -32,14 +32,13 @@ Zones are
 An account may name its key with `key_id`, an id of
 [`caik`](https://git.corbet.ch/corbet-ai/caik)'s registry, which says where the
 secret lies (a variable, a file, an entry). `caia` holds and prints no secret: a
-`key_id` that looks like one is refused, and parse errors name the line and what
-was expected, never the text.
+`key_id` that looks like one is refused, and parse errors never print the text.
 
 ## Dates and sources
 
 Reset times and plan sizes age. An account or a pool says when and where they were
-read: `as_of = "YYYY-MM-DD"` and `source` (an address or a command); a pool without
-its own takes the account's. `check` names what has neither as a notice, not an
+read: `as_of = "YYYY-MM-DD"` and `source` (an address or a command); a pool with
+neither takes the account's. `check` names what lacks either as a notice, not an
 error. Nothing is dated that was not read there.
 
 ## Who an account serves
@@ -75,12 +74,12 @@ Global flags (accepted before or after the subcommand name):
 ### `caia check [--json]`
 
 Validate the accounts with the crate validator. With `--vendors`, vendor access/model sets are
-read by `caiv` (a vendor file it refuses fails the check; the file stem is the vendor name) and the
+read by `caiv` (a vendor file it refuses exits `2`; the file stem is the vendor name) and the
 account cross-checks run against them. Without `--vendors`, only the vendor-independent rules
 run (unique pool ids, reserve/capacity/max-age/shared_with/floor-percent checks), and a note
 line on stderr says vendor cross-checks were skipped.
 
-Exit `0` when every account is valid, `1` with one `account <name>: ...` line per error on
+Exit `0` when every account is valid, `1` with one error per line on
 stderr otherwise. `--json` prints `{"accounts": <count>, "errors": [...]}` (with `"notices": [...]` when there are any) to stdout and still
 exits `1` on errors. This holds too when a declaration (account, vendor file or key
 registry) cannot be read or parsed: `errors` then holds that reason and `accounts` is
