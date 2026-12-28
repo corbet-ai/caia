@@ -12,10 +12,10 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.105"
-caik = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caik.git", rev = "c96f49a81d8ce896b1d3a57c92ade091d6184404" }
-caio = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caio.git", rev = "9fe06f30693aee5d8d3fae18a10139e0ff7b36b8" }
-caiv = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiv.git", rev = "106ef0aff9c82047825de91f2efa99b2369d039e", default-features = false }
-caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "41bc96efaed0d882605ccb14c1f282ff0a3462b6" }
+caik = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caik.git", rev = "7bbe4a4adcddc246ca2e728e11c80ba9e01cf9ac" }
+caio = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caio.git", rev = "529902ec216cc79a9c96d21674ffc7df06636a22" }
+caiv = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiv.git", rev = "42ba29ae603609dc9e62656d57f6204c2deda2b4", default-features = false }
+caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "506b3f1ed939c05602f8dd7e3d4319c039a7a68d" }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_ignored = "0.1.14"
