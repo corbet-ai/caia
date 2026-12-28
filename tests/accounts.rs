@@ -353,11 +353,7 @@ fn shipped_accounts_round_trip_through_toml() {
 fn shipped_accounts_validate_against_fixture_vendors() {
     let loaded = load_accounts(&accounts_dir()).unwrap();
     let (access, models) = fixtures();
-    assert!(
-        validate_accounts(&loaded, &access, &models, &HashSet::new())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(validate_accounts(&loaded, &access, &models, &HashSet::new()).is_empty());
 }
 
 #[test]
@@ -416,7 +412,7 @@ fn validate_accounts_collects_all_errors_in_account_order() {
     let mut models = BTreeMap::new();
     models.insert("vend".to_owned(), HashSet::from(["m1".to_owned()]));
 
-    let errors = validate_accounts(&accounts, &access, &models, &HashSet::new()).unwrap();
+    let errors = validate_accounts(&accounts, &access, &models, &HashSet::new());
     assert_eq!(
         errors,
         vec![

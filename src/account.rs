@@ -355,7 +355,7 @@ pub fn validate_accounts(
     vendor_access: &BTreeMap<String, HashSet<String>>,
     vendor_models: &BTreeMap<String, HashSet<String>>,
     known_kinds: &HashSet<String>,
-) -> Result<Vec<String>> {
+) -> Vec<String> {
     let mut errors = Vec::new();
     let validate_floor = |kind: &str, min_percent: f64, ctx: &str, errors: &mut Vec<String>| {
         let kind_empty = kind.trim().is_empty();
@@ -487,7 +487,7 @@ pub fn validate_accounts(
             }
         }
     }
-    Ok(errors)
+    errors
 }
 
 #[cfg(test)]
@@ -557,7 +557,7 @@ mod tests {
         accounts.into_iter().map(|a| (a.name.clone(), a)).collect()
     }
 
-    fn validate(accounts: &BTreeMap<String, Account>) -> Result<Vec<String>> {
+    fn validate(accounts: &BTreeMap<String, Account>) -> Vec<String> {
         let (access, models) = vendor_sets();
         validate_accounts(accounts, &access, &models, &HashSet::new())
     }
@@ -568,14 +568,14 @@ mod tests {
         a.enabled_access = vec!["acc1".into()];
         a.models_allow = vec!["m1".into()];
         a.pools = vec![pool("one/p")];
-        assert!(validate(&map_of(vec![a])).unwrap().is_empty());
+        assert!(validate(&map_of(vec![a])).is_empty());
     }
 
     #[test]
     fn rejects_unknown_vendor() {
         let mut a = account("one");
         a.vendor = "nope".into();
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("unknown vendor"), "{}", errors[0]);
     }
@@ -595,7 +595,7 @@ mod tests {
         let mut p = pool("one/p");
         p.max_age_secs = 0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(
             errors,
             vec![
@@ -610,7 +610,7 @@ mod tests {
     fn rejects_unknown_access() {
         let mut a = account("one");
         a.enabled_access = vec!["missing".into()];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("enabled_access"), "{}", errors[0]);
     }
@@ -619,7 +619,7 @@ mod tests {
     fn rejects_unknown_model() {
         let mut a = account("one");
         a.models_allow = vec!["missing".into()];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("models_allow"), "{}", errors[0]);
     }
@@ -630,7 +630,7 @@ mod tests {
         a.pools = vec![pool("dup/p")];
         let mut b = account("two");
         b.pools = vec![pool("dup/p")];
-        let errors = validate(&map_of(vec![a, b])).unwrap();
+        let errors = validate(&map_of(vec![a, b]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("duplicate pool id"), "{}", errors[0]);
     }
@@ -641,7 +641,7 @@ mod tests {
         let mut p = pool("one/p");
         p.protected_reserve = -1.0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
             errors[0].contains("invalid protected_reserve"),
@@ -653,7 +653,7 @@ mod tests {
         let mut p = pool("one/p");
         p.capacity = -5.0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("invalid capacity"), "{}", errors[0]);
     }
@@ -664,7 +664,7 @@ mod tests {
         let mut p = pool("one/p");
         p.max_age_secs = 0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("max_age_secs = 0"), "{}", errors[0]);
     }
@@ -675,7 +675,7 @@ mod tests {
         let mut p = pool("one/p");
         p.shared_with = vec!["one".into()];
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
             errors[0].contains("must not list owning account"),
@@ -688,7 +688,7 @@ mod tests {
         p.shared_with = vec!["two".into(), "two".into()];
         a.pools = vec![p];
         let b = account("two");
-        let errors = validate(&map_of(vec![a, b])).unwrap();
+        let errors = validate(&map_of(vec![a, b]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("duplicate shared_with"), "{}", errors[0]);
     }
@@ -699,7 +699,7 @@ mod tests {
         let mut p = pool("one/p");
         p.shared_with = vec!["ghost".into()];
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
             errors[0].contains("shared_with unknown account"),
@@ -717,7 +717,7 @@ mod tests {
             min_percent: 150.0,
             models: vec![],
         }];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("min_percent"), "{}", errors[0]);
 
@@ -730,7 +730,7 @@ mod tests {
         }];
         let known: HashSet<String> = HashSet::from(["planning".to_owned()]);
         let (access, models) = vendor_sets();
-        let errors = validate_accounts(&map_of(vec![a]), &access, &models, &known).unwrap();
+        let errors = validate_accounts(&map_of(vec![a]), &access, &models, &known);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("floor kind"), "{}", errors[0]);
     }
@@ -744,7 +744,7 @@ mod tests {
             min_percent: 10.0,
             models: vec![],
         }];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("must not be empty"), "{}", errors[0]);
     }
@@ -761,7 +761,7 @@ mod tests {
             timeout_secs: 25,
         });
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("forbidden placeholder"), "{}", errors[0]);
     }
@@ -778,7 +778,7 @@ mod tests {
             timeout_secs: 25,
         });
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("unknown placeholder"), "{}", errors[0]);
         assert!(!errors[0].contains("ABCDEFGH"), "{}", errors[0]);
@@ -855,7 +855,7 @@ mod tests {
             min_percent: 20.0,
             models: vec!["missing".into()],
         }];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("floor"), "{}", errors[0]);
         assert!(errors[0].contains("missing"), "{}", errors[0]);
@@ -869,7 +869,7 @@ mod tests {
         p.capacity = 1.0;
         p.protected_reserve = 25.0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
         assert!(errors[0].contains("capacity"), "{}", errors[0]);
@@ -879,7 +879,7 @@ mod tests {
         p.capacity = 100.0;
         p.protected_reserve = 150.0;
         a.pools = vec![p];
-        let errors = validate(&map_of(vec![a])).unwrap();
+        let errors = validate(&map_of(vec![a]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("protected_reserve"), "{}", errors[0]);
         assert!(errors[0].contains("capacity"), "{}", errors[0]);
@@ -889,6 +889,6 @@ mod tests {
         p.capacity = 100.0;
         p.protected_reserve = 100.0;
         a.pools = vec![p];
-        assert!(validate(&map_of(vec![a])).unwrap().is_empty());
+        assert!(validate(&map_of(vec![a])).is_empty());
     }
 }

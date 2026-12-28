@@ -131,7 +131,7 @@ fn run_cli(cli: Cli) -> Result<ExitCode> {
                 (vendor_access, vendor_models)
             };
             let mut errors =
-                validate_accounts(&accounts, &vendor_access, &vendor_models, &known_kinds)?;
+                validate_accounts(&accounts, &vendor_access, &vendor_models, &known_kinds);
             match &cli.keys {
                 Some(file) => {
                     let registry = caik::Registry::load(file)
