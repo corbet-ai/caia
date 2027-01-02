@@ -1,7 +1,8 @@
 # caia
 
 `caia` is letter `a` of `corbet-ai`: accounts and entitlements, form is data. The crate `caia`
-holds the account declaration types, the strict loader, and the validator. Accounts are
+holds the account declaration types, the loader and the validator, for everybody who reads an
+account file (`caim` has none of its own). Accounts are
 declarations in `accounts/`; form is data on the account (`free`, `subscription`, `metered`,
 `credits`), never a separate letter. Offers are derived by `caim` at runtime, never stored here.
 
@@ -13,6 +14,10 @@ Zones are
 [`caiz`](https://git.corbet.ch/corbet-ai/caiz)'s; meter kinds and observer settings are
 [`caio`](https://git.corbet.ch/corbet-ai/caio)'s; the argv-template rules are
 [`caiv`](https://git.corbet.ch/corbet-ai/caiv)'s.
+
+`load_accounts` passes over a field it does not know with a notice, so that an added one holds no
+reader up; one about zones, prices or rights refuses the file. `load_accounts_strict`, which the
+commands here use, refuses every unknown field: for whoever keeps the files it is a mistake.
 
 ## Accounts
 

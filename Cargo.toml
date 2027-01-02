@@ -1,6 +1,6 @@
 [package]
 name = "caia"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "LGPL-3.0-only WITH LGPL-3.0-linking-exception"
 description = "Accounts and entitlements: billing form, zones, quota pools, protected reserves (form is data)"
@@ -12,13 +12,12 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.105"
-caik = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caik.git", rev = "4fd84f4bb1dcca3d437584c72765c7749ae576ab" }
-caio = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caio.git", rev = "b1e21d357824762f3332a1304c66fa578491222f" }
-caiv = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiv.git", rev = "d026405496fc9bc8e1f14e31a5d936d60f871295", default-features = false }
-caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "e6a10602448b4b75b1783f86fd1dd8650b129a08" }
+caik = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caik.git", rev = "0440ba9f8b1cef679dbc30beee88b970503a45e4" }
+caio = { version = "0.4.0", git = "https://git.corbet.ch/corbet-ai/caio.git", rev = "c3ba960028f799eecdb324830092bdf4d6340c6b" }
+caiv = { version = "0.4.1", git = "https://git.corbet.ch/corbet-ai/caiv.git", rev = "3c23ad3758e6a130165f15649269c21bd6ba4cb8", default-features = false }
+caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "9e1798147d811bf42412ae7f77d1d9eb13b73224" }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_ignored = "0.1.14"
 serde_json = "1.0.157"
 toml = "1.2.3"
 

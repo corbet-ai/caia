@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
-use caia::{load_accounts, validate_accounts, validate_keys};
+use caia::{load_accounts_strict, validate_accounts, validate_keys};
 use clap::{Parser, Subcommand};
 use serde::Serialize;
 
@@ -92,7 +92,7 @@ struct ListRow {
 }
 
 fn run_cli(cli: Cli) -> Result<ExitCode> {
-    let accounts = load_accounts(&cli.accounts)?;
+    let accounts = load_accounts_strict(&cli.accounts)?;
     match cli.command {
         Cmd::Check { json } => {
             let (vendor_access, vendor_models, known_kinds) = match &cli.vendors {

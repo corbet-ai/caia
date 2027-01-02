@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use caia::{
     Account, BillingForm, ObserverConfig, ObserverKind, PoolDecl, Zone, load_accounts,
-    validate_accounts,
+    load_accounts_strict, validate_accounts,
 };
 
 fn accounts_dir() -> PathBuf {
@@ -36,7 +36,11 @@ fn pool(id: &str) -> PoolDecl {
         unmetered: false,
         lanes: 1,
         shared_with: vec![],
-        observer: Some(observer(ObserverKind::None)),
+        observer: Some(ObserverConfig {
+            // `caio`'s own, where a file names none.
+            timeout_secs: 300,
+            ..observer(ObserverKind::None)
+        }),
         retry_after_secs: None,
         as_of: None,
         source: None,
@@ -460,10 +464,37 @@ fn a_parse_error_and_a_bad_key_id_never_repeat_the_value() {
     ] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.toml"), format!("{head}{line}\n")).unwrap();
-        let shown = format!("{:#}", load_accounts(dir.path()).expect_err(&line));
+        let shown = format!("{:#}", load_accounts_strict(dir.path()).expect_err(&line));
         assert!(!shown.contains("ABCDEFGH"), "{shown}");
         assert!(shown.contains("a.toml"), "{shown}");
     }
+}
+
+/// An added field holds no reader up; the one who keeps the files is told of it, and a right
+/// nobody can hold to refuses the file for everybody.
+#[test]
+fn an_unknown_field_is_passed_over_by_a_reader_and_refused_by_the_owner() {
+    let load = |line: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let head = "title = \"t\"\nvendor = \"v\"\nform = \"free\"\n";
+        std::fs::write(dir.path().join("a.toml"), format!("{head}{line}\n")).unwrap();
+        (load_accounts(dir.path()), load_accounts_strict(dir.path()))
+    };
+    for line in [
+        "added = 1",
+        "[[pools]]\nid = \"a/p\"\nadded = 1",
+        "[[pools]]\nid = \"a/p\"\n[pools.observer]\nkind = \"none\"\nadded = 1",
+    ] {
+        let (reader, owner) = load(line);
+        assert!(reader.is_ok(), "{line}: {:?}", reader.err());
+        assert!(owner.is_err(), "{line}");
+    }
+    for line in ["zones_extra = []", "added = { deny = [1] }", "schema = 2"] {
+        let (reader, owner) = load(line);
+        assert!(reader.is_err() && owner.is_err(), "{line}");
+    }
+    let (newer, _) = load("schema = 2");
+    assert!(format!("{:#}", newer.unwrap_err()).contains("newer than 1"));
 }
 
 #[test]

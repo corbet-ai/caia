@@ -1,8 +1,7 @@
-//! Account and entitlement declarations: strict types, loader, and validator.
+//! Account and entitlement declarations: types, loader and validator, for everybody who reads
+//! an account file. `caim` takes them from here and has none of its own.
 //!
-//! Ported from the account half of `cai-m`'s `data.rs`. Field order, serde attributes, defaults,
-//! doc comments, and error wording are kept so the shipped `accounts/*.toml` files parse
-//! unchanged and `cai`'s output is unchanged once it switches to this crate.
+//! The files are read with `caiv`'s reader, like those of every letter: see [`load_accounts`].
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
@@ -57,7 +56,6 @@ fn default_max_age_secs() -> u64 {
 /// Minimum remaining percent on a meter required before an offer serves orders of `kind`.
 /// Account-level floor optionally scoped to specific model ids.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AccountFloor {
     pub kind: String,
     pub meter: MeterKind,
@@ -68,7 +66,6 @@ pub struct AccountFloor {
 
 /// One quota pool declared on an account (`a/<account>.toml`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PoolDecl {
     pub id: String,
     #[serde(default)]
@@ -104,7 +101,6 @@ pub struct PoolDecl {
 /// An account that is switched off. It is never offered by itself, not even when it is the
 /// only one that could serve; a job may still name it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Off {
     /// Day it was switched off, `YYYY-MM-DD`.
     pub since: String,
@@ -114,7 +110,6 @@ pub struct Off {
 
 /// Account and entitlement declaration (`a/<account>.toml`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Account {
     #[serde(skip)]
     pub name: String,
@@ -224,17 +219,12 @@ impl Account {
 /// account file, and `caia` must not print one.
 fn without_values(e: &toml::de::Error, text: &str) -> String {
     let message = e.message();
-    // Names of our fields are ours to say. An unknown field's name is the file's, and
-    // of a refused value only what was expected may be told.
+    // Names of our fields are ours to say. Of a refused value only what was expected may be told.
     let typed = ["invalid type:", "invalid value:", "unknown variant "];
-    let what = if message.starts_with("missing field ") {
+    // What the reader says about a file's `schema` holds numbers only.
+    let ours = ["missing field ", "file schema ", "unsupported file schema "];
+    let what = if ours.iter().any(|own| message.starts_with(own)) {
         message.to_owned()
-    } else if message.starts_with("unknown field ") {
-        // The last one is serde's own, whatever the name holds.
-        match message.rsplit_once(", expected ") {
-            Some((_, expected)) => format!("unknown field, expected {expected}"),
-            None => "unknown field".to_owned(),
-        }
     } else {
         match message.rsplit_once(", expected ") {
             Some((_, expected)) if typed.iter().any(|t| message.starts_with(t)) => {
@@ -284,7 +274,20 @@ pub fn validate_keys(accounts: &BTreeMap<String, Account>, registry: &Registry) 
 /// Load every `*.toml` account declaration in `dir`, keyed by file stem (the account `name`).
 /// A directory with no `.toml` files yields an empty map; an unreadable directory or a parse
 /// failure is an error.
+///
+/// For readers of the files: a field this version does not know is passed over with a notice, so
+/// that an added one holds nobody up, but one about zones, prices or rights refuses the file
+/// ([`caiv::read`]).
 pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
+    load(dir, false)
+}
+
+/// The same for whoever keeps the files: a field nobody reads is a mistake in them.
+pub fn load_accounts_strict(dir: &Path) -> Result<BTreeMap<String, Account>> {
+    load(dir, true)
+}
+
+fn load(dir: &Path, strict: bool) -> Result<BTreeMap<String, Account>> {
     let mut out = BTreeMap::new();
     for entry in std::fs::read_dir(dir).with_context(|| format!("cannot read {}", dir.display()))? {
         let path = entry?.path();
@@ -297,22 +300,10 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
             .context("account file stem")?
             .to_owned();
         let text = std::fs::read_to_string(&path)?;
-        let wrong =
-            |e: toml::de::Error| anyhow!("parse {}: {}", path.display(), without_values(&e, &text));
-        // The file is the owner's own, so a field nobody reads is a mistake in it. Every type
-        // here refuses one itself but `caio`'s observer, which others read more leniently.
-        let mut unknown = false;
-        let mut a: Account =
-            serde_ignored::deserialize(toml::Deserializer::parse(&text).map_err(wrong)?, |_| {
-                unknown = true
-            })
-            .map_err(wrong)?;
-        if unknown {
-            bail!(
-                "parse {}: unknown field in a pool's observer",
-                path.display()
-            );
-        }
+        let mut a: Account = caiv::read::parse(&text)
+            .map_err(|e| anyhow!("parse {}: {}", path.display(), without_values(&e, &text)))?
+            .accept(&path, strict)
+            .map_err(anyhow::Error::msg)?;
         if a.key_id.as_deref().is_some_and(|id| !is_key_id(id)) {
             bail!("parse {}: key_id is no key id", path.display());
         }
@@ -348,8 +339,7 @@ pub fn load_accounts(dir: &Path) -> Result<BTreeMap<String, Account>> {
 /// every violation across all accounts (empty `Vec` when valid). Each violation's message is kept
 /// verbatim.
 ///
-/// This is the account half of `Catalog::validate()` in `cai-m`'s `data.rs`, with the vendor
-/// sets and known kinds passed in: it reads no vendor files itself.
+/// The vendor sets and the known kinds are passed in: it reads no vendor files itself.
 pub fn validate_accounts(
     accounts: &BTreeMap<String, Account>,
     vendor_access: &BTreeMap<String, HashSet<String>>,
@@ -369,7 +359,7 @@ pub fn validate_accounts(
         }
         if !kind_empty && kind != "*" && !known_kinds.is_empty() && !known_kinds.contains(kind) {
             errors.push(format!(
-                "{ctx}: floor kind {kind:?} not declared in p/kinds.toml or p/kinds/"
+                "{ctx}: floor kind {kind:?} is not among the kinds of work"
             ));
         }
     };
@@ -793,9 +783,9 @@ mod tests {
              [pools.observer]\nkind = \"none\"\nsk_ant_ABCDEFGH = 1\n",
         )
         .unwrap();
-        let error = load_accounts(dir.path()).unwrap_err().to_string();
+        let error = load_accounts_strict(dir.path()).unwrap_err().to_string();
         assert!(
-            error.ends_with("unknown field in a pool's observer"),
+            error.ends_with("unknown field(s) in pools.0.observer"),
             "{error}"
         );
         assert!(!error.contains("ABCDEFGH"), "{error}");
@@ -842,7 +832,6 @@ mod tests {
         assert_eq!(f.meter, MeterKind::FiveHour);
         assert_eq!(MeterKind::FiveHour.as_str(), "five-hour");
         let obs: ObserverConfig = toml::from_str("kind = \"agy-usage\"\n").unwrap();
-        assert_eq!(obs.timeout_secs, 25);
         assert_eq!(obs.kind, ObserverKind::AgyUsage);
     }
 
